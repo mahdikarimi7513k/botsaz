@@ -27,9 +27,10 @@ class ProvisionError(Exception):
 class DockerDriver:
     def __init__(self, docker_host: str, mariadb_host: str, mariadb_user: str,
                  mariadb_password: str, mariadb_port: int, customerdata_network: str,
-                 backup_dir: str = "/backups"):
+                 backup_dir: str = "/backups", edge_network: str = "botsaz_edge"):
         self._docker_host = docker_host
         self._client = None
+        self.edge_network = edge_network
         self.mariadb_host = mariadb_host
         self.mariadb_user = mariadb_user
         self.mariadb_password = mariadb_password
@@ -137,15 +138,27 @@ class DockerDriver:
                 "DOMAIN": domain or "localhost",
             }
             labels = {"platform.managed": "true", "platform.instance_slug": slug}
-            if delivery_mode == "webhook" and domain:
+            if delivery_mode in ("webhook", "tunnel") and domain:
+                # Unique router/service names per instance (shared names collide
+                # in Traefik's docker provider). Wildcard cert for the base domain
+                # in webhook mode; in tunnel mode Cloudflare terminates TLS at
+                # the edge and forwards plain HTTP, so no TLS labels here.
+                ru = slug.replace("-", "_")
+                base_domain = domain.split(".", 1)[1] if "." in domain else domain
                 labels.update({
                     "traefik.enable": "true",
-                    "traefik.http.routers.instance.rule": f"Host(`{domain}`)",
-                    "traefik.http.routers.instance.entrypoints": "websecure",
-                    "traefik.http.routers.instance.tls": "true",
-                    "traefik.http.routers.instance.tls.certresolver": "le",
-                    "traefik.http.services.instance.loadbalancer.server.port": "80",
+                    f"traefik.http.routers.fx_{ru}.rule": f"Host(`{domain}`)",
+                    f"traefik.http.services.fx_{ru}.loadbalancer.server.port": "80",
                 })
+                if delivery_mode == "webhook":
+                    labels.update({
+                        f"traefik.http.routers.fx_{ru}.entrypoints": "websecure",
+                        f"traefik.http.routers.fx_{ru}.tls": "true",
+                        f"traefik.http.routers.fx_{ru}.tls.certresolver": "le",
+                        f"traefik.http.routers.fx_{ru}.tls.domains.main": f"*.{base_domain}",
+                    })
+                else:  # tunnel
+                    labels[f"traefik.http.routers.fx_{ru}.entrypoints"] = "web"
             created_container = self.client.containers.create(
                 image, name=container_name, environment=env, labels=labels,
                 mem_limit=mem_bytes,
@@ -165,6 +178,9 @@ class DockerDriver:
             self._ensure_egress_network(slug)
             self.client.networks.get(egress_net).connect(created_container)
             self.client.networks.get(self.customerdata_network).connect(created_container)
+            if delivery_mode in ("webhook", "tunnel"):
+                # Traefik reaches the instance nginx via the edge network.
+                self.client.networks.get(self.edge_network).connect(created_container)
             created_container.start()
 
             stage_cb("waiting_health")
@@ -184,6 +200,10 @@ class DockerDriver:
             else:
                 raise ProvisionError("instance did not become healthy within 300s (panel login check)")
 
+            if delivery_mode in ("webhook", "tunnel") and domain:
+                stage_cb("setting_webhook")
+                self._setup_webhook(domain, bot_token)
+
             stage_cb("done")
             return {"container_id": created_container.id, "container_name": container_name}
         except Exception as exc:
@@ -201,6 +221,43 @@ class DockerDriver:
             if isinstance(exc, ProvisionError):
                 raise
             raise ProvisionError(str(exc)) from exc
+
+    def _setup_webhook(self, domain: str, bot_token: str) -> None:
+        """Register the Telegram webhook + Faoxima Mini App menu button (best effort
+        for the menu button; webhook failure is fatal for the install)."""
+        import hashlib
+        import json as _json
+        import urllib.parse
+        import urllib.request
+
+        def tg(method: str, params: dict) -> dict:
+            body = urllib.parse.urlencode(params).encode()
+            req = urllib.request.Request(
+                f"https://api.telegram.org/bot{bot_token}/{method}", data=body)
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return _json.loads(resp.read().decode())
+
+        webhook_url = f"https://{domain}/faoxima/index.php"
+        secret = hashlib.sha256(f"{bot_token}_faoxima_webhook_secret".encode()).hexdigest()
+        res = tg("setWebhook", {
+            "url": webhook_url, "secret_token": secret, "drop_pending_updates": "false",
+        })
+        if not res.get("ok"):
+            raise ProvisionError(f"setWebhook failed: {res.get('description', res)}")
+        info = tg("getWebhookInfo", {})
+        registered = (info.get("result") or {}).get("url", "")
+        if info.get("ok") and registered.rstrip("/") != webhook_url.rstrip("/"):
+            raise ProvisionError(f"webhook verify mismatch: telegram reports {registered!r}")
+        try:
+            tg("setChatMenuButton", {
+                "chat_id": "",
+                "menu_button": _json.dumps({
+                    "type": "web_app", "text": "مینی‌اپ",
+                    "web_app": {"url": f"https://{domain}/faoxima/app/"},
+                }),
+            })
+        except Exception as exc:  # menu button is cosmetic; webhook is the contract
+            log.warning("setChatMenuButton failed for %s: %s", domain, exc)
 
     def stop(self, slug: str) -> None:
         self._container(slug).stop(timeout=15)
@@ -221,6 +278,20 @@ class DockerDriver:
         except docker.errors.NotFound:
             container = None
         if container is not None and backup:
+            # mysqldump needs a running container: temporarily start it if the
+            # user had turned the bot off before deleting.
+            container.reload()
+            started_here = False
+            if container.status != "running":
+                container.start()
+                started_here = True
+                deadline = time.time() + 60
+                while time.time() < deadline:
+                    container.reload()
+                    c2, _ = container.exec_run(["curl", "-fs", "http://127.0.0.1/faoxima/panel/login.php"], stderr=False)
+                    if c2 == 0:
+                        break
+                    time.sleep(2)
             code, out = container.exec_run(
                 ["mysqldump", "-h", self.mariadb_host, f"-u{db_user}", db_name],
                 environment={"MYSQL_PWD": db_password},

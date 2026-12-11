@@ -141,6 +141,35 @@ git pull && docker compose up -d  # آپدیت کد از گیت‌هاب
 
 ---
 
+## حالت تانل کلودفلر (بدون صدور سرتیفیکیت روی سرور)
+
+اگر سرور به Let's Encrypt/ZeroSSL وصل نمی‌شود یا نمی‌خواهی ACME روی سرور باشد:
+در داشبورد کلودفلر ← **Zero Trust ← Networks ← Tunnels ← Create a tunnel**
+یک تانل بساز (مثلاً `botsaz`) و توکن کانکتورش را بردار. برای تانل این دو
+**Public Hostname** را هم اضافه کن (ساخت CNAME پروکسی‌شده خودکار انجام می‌شود؛
+اگر رکورد A برای `panel` و `*` داری اول حذفشان کن تا تداخل نکنند):
+
+| Subdomain | Domain | Service URL |
+|---|---|---|
+| `panel` | `<YOUR_DOMAIN>` | `http://traefik:80` |
+| `*` | `<YOUR_DOMAIN>` | `http://traefik:80` |
+
+بعد روی سرور:
+
+```bash
+cd ~/botsaz && git pull
+# INSTANCE_MODE و توکن تانل را در .env ست کن (اگر خط نبود اضافه می‌شود):
+grep -q '^INSTANCE_MODE=' .env && sed -i "s|^INSTANCE_MODE=.*|INSTANCE_MODE=tunnel|" .env || echo 'INSTANCE_MODE=tunnel' >> .env
+grep -q '^CLOUDFLARE_TUNNEL_TOKEN=' .env && sed -i "s|^CLOUDFLARE_TUNNEL_TOKEN=.*|CLOUDFLARE_TUNNEL_TOKEN=<TOKEN>|" .env || echo 'CLOUDFLARE_TUNNEL_TOKEN=<TOKEN>' >> .env
+docker compose -f docker-compose.yml -f docker-compose.tunnel.yml --profile tunnel up -d
+```
+
+در این حالت TLS عمومی را لبه‌ی کلودفلر می‌بندد؛ Traefik فقط HTTP داخلی
+می‌گیرد (بدون ریدایرکت) و اینستنس‌های مشتری با وب‌هوک + مینی‌اپ روی
+`https://u-xxxxxxxx.<YOUR_DOMAIN>/faoxima/...` از همان تانل سرو می‌شوند.
+
+---
+
 ## عیب‌یابی سریع
 
 | مشکل | راه‌حل |
