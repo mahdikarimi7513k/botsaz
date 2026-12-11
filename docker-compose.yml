@@ -29,6 +29,11 @@ services:
       - --providers.file.watch=true
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL is required}
       - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      # ACME CA endpoint is switchable: if the server cannot reach Let's
+      # Encrypt (common on Iran-hosted servers: "no route to host"), set
+      # ACME_CA_SERVER to another public CA (e.g. Google Trust Services
+      # https://dv.acme-v02.api.pki.goog/directory) — or use EDGE_MODE=tunnel.
+      - --certificatesresolvers.le.acme.caServer=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
       - --certificatesresolvers.le.acme.dnschallenge=true
       - --certificatesresolvers.le.acme.dnschallenge.provider=${DNS_PROVIDER:-cloudflare}
       - --log.level=INFO
@@ -110,6 +115,24 @@ services:
     # instance containers (their own per-instance DB user only) — never from
     # the host/internet, and customer containers cannot reach Postgres/Redis.
     networks: [backend, customerdata]
+
+  # EDGE_MODE=tunnel: Cloudflare Tunnel connector (dashboard-managed tunnel).
+  # Use when the server cannot reach a public ACME CA directly (e.g. Iran
+  # hosting: Let's Encrypt IPs unreachable). The tunnel terminates public
+  # TLS at the Cloudflare edge and forwards plain HTTP to traefik:80 on the
+  # edge network; create the tunnel + public hostnames in the CF dashboard
+  # and paste its token into .env as CLOUDFLARE_TUNNEL_TOKEN.
+  #   docker compose --profile tunnel up -d cloudflared
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    logging: *default-logging
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      traefik:
+        condition: service_healthy
+    networks: [edge]
 
   # Filters Docker API access for the provisioner (M3): only the endpoints it
   # needs are enabled. Tune per-endpoint when the provisioner lands; do NOT
