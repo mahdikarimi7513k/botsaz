@@ -343,7 +343,7 @@ async def on_callback(client: Client, query: CallbackQuery) -> None:
                 async with SessionFactory() as session:
                     plan = (await session.execute(select(Plan).where(Plan.id == plan_id))).scalar_one()
                     product = (await session.execute(select(Product).where(Product.id == plan.product_id))).scalar_one()
-                    inst = (await session.execute(select(Instance).where(Instance.id == int(st["instance_id"])))).scalar_one()
+                    inst = (await session.execute(select(Instance).where(Instance.id == int(st["instance_id"])))) .scalar_one()
                 text = TEXTS["summary_body"].format(
                     product=product.title_fa,
                     plan=f"{plan.months} ماهه",
@@ -383,9 +383,9 @@ async def on_callback(client: Client, query: CallbackQuery) -> None:
                            "idempotency_key": f"convert:{st['instance_id']}:{secrets.token_hex(8)}"})
                 await set_state(uid, st)
                 async with SessionFactory() as session:
-                    plan = (await session.execute(select(Plan).where(Plan.id == int(st["plan_id"])))).scalar_one()
+                    plan = (await session.execute(select(Plan).where(Plan.id == int(st["plan_id"])))) .scalar_one()
                     product = (await session.execute(select(Product).where(Product.id == plan.product_id))).scalar_one()
-                    inst = (await session.execute(select(Instance).where(Instance.id == int(st["instance_id"])))).scalar_one()
+                    inst = (await session.execute(select(Instance).where(Instance.id == int(st["instance_id"])))) .scalar_one()
                 text = TEXTS["summary_body"].format(
                     product=product.title_fa, plan=TEXTS["btn_plan_hourly"],
                     price=fmt_money(inst_svc.plan_price(plan)),
@@ -708,8 +708,8 @@ async def on_private_text(client: Client, message: Message) -> None:
                    "idempotency_key": f"buy:{uid}:{secrets.token_hex(8)}"})
         await set_state(uid, st)
         async with SessionFactory() as session:
-            plan = (await session.execute(select(Plan).where(Plan.id == int(st["plan_id"]))).scalar_one())
-            product = (await session.execute(select(Product).where(Product.id == int(st["product_id"])))).scalar_one()
+            plan = (await session.execute(select(Plan).where(Plan.id == int(st["plan_id"])))) .scalar_one()
+            product = (await session.execute(select(Product).where(Product.id == int(st["product_id"])))) .scalar_one()
         price = inst_svc.plan_price(plan)
         plan_label = (f"{plan.months} ماهه" if plan.kind == "monthly"
                       else TEXTS["trial_label"] if plan.kind == "trial" else TEXTS["btn_plan_hourly"])
