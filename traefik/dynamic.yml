@@ -20,6 +20,13 @@ http:
         period: 1m
 
 tls:
+  # Static wildcard certificate files (issued externally, e.g. with VESSL/acme.sh
+  # DNS-01 via Cloudflare, then copied to ./certs on the server). Traefik picks
+  # this cert for any SNI matching its SANs (*.<base-domain>). No ACME resolver
+  # is configured anymore — renewal is handled by the issuer tool's cron.
+  certificates:
+    - certFile: /etc/traefik/certs/fullchain.pem
+      keyFile: /etc/traefik/certs/privkey.pem
   options:
     default:
       minVersion: VersionTLS12

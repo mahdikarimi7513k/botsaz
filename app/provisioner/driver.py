@@ -151,11 +151,11 @@ class DockerDriver:
                     f"traefik.http.services.fx_{ru}.loadbalancer.server.port": "80",
                 })
                 if delivery_mode == "webhook":
+                    # Static wildcard cert from ./certs (VESSL/acme.sh files);
+                    # no certresolver — Traefik matches SNI against the cert SANs.
                     labels.update({
                         f"traefik.http.routers.fx_{ru}.entrypoints": "websecure",
                         f"traefik.http.routers.fx_{ru}.tls": "true",
-                        f"traefik.http.routers.fx_{ru}.tls.certresolver": "le",
-                        f"traefik.http.routers.fx_{ru}.tls.domains.main": f"*.{base_domain}",
                     })
                 else:  # tunnel
                     labels[f"traefik.http.routers.fx_{ru}.entrypoints"] = "web"

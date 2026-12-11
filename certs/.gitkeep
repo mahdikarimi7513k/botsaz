@@ -1,0 +1,3 @@
+# Wildcard certificate files (fullchain.pem + privkey.pem) go here on the
+# server. They are issued externally (e.g. VESSL/acme.sh DNS-01 via Cloudflare)
+# and are gitignored — never commit private keys.

@@ -1,6 +1,8 @@
 # secrets — never commit
 .env
 *.env.local
+certs/*.pem
+certs/*.key
 
 # local research clones (pinned in docs/M0-faoxima-report.md)
 research/

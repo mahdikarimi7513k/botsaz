@@ -112,16 +112,23 @@ sudo bash install.sh
 `CLOUDFIRE_API_TOKEN`، `TELEGRAM_BOT_TOKEN` (توکن ربات فروش)،
 `TELEGRAM_OWNER_IDS` (آیدی عددی خودت).
 
-### قدم ۳ — راه‌اندازی و بررسی
+### قدم ۳ — سرتیفیکیت وایلدکارد با VESSL (فایلی، بدون ACME داخلی)
+Traefik ما ACME داخلی ندارد؛ سرتیفیکیت را با VESSL می‌گیری و در `certs/` می‌گذاری:
 ```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/azavaxhuman/VESSL/main/vessl.sh)"
+# داخل منو: [8] Settings ← توکن کلودفلر و ایمیل را ذخیره کن
+#           [3] Check domain ← preflight
+#           [2] Issue wildcard ← دامنه‌ات؛ مسیر خروجی: ~/botsaz/certs/
 docker compose restart traefik
-docker compose ps                 # همه سرویس‌ها باید healthy باشند
-docker compose logs -f traefik    # دنبال خطای ACME بگرد
-curl -I https://panel.<دامنه>    # IP سرور باید پاسخ بدهد
 ```
-سرتیفیکیت وایلدکارد `*.<دامنه>` خودکار با DNS-01 صادر می‌شود؛ اولین بار
-وقتی یک روتر Traefik آن را بخواهد (با اولین اینستنس مشتری در M3، یا با
-روتر پنل در M10). لازم نیست دستی کاری انجام دهی.
+جزئیات کامل در [`docs/server-setup.md`](docs/server-setup.md) آمده است.
+
+### قدم ۴ — راه‌اندازی و بررسی
+```bash
+docker compose up -d
+docker compose ps                 # همه سرویس‌ها باید healthy باشند
+curl -I https://panel.<دامنه>    # مینی‌اپ پلتفرم با سرتیفیکیت معتبر بالا می‌آید
+```
 
 ---
 

@@ -141,6 +141,40 @@ git pull && docker compose up -d  # آپدیت کد از گیت‌هاب
 
 ---
 
+## صدور سرتیفیکیت وایلدکارد با VESSL (روش اصلی — بدون ACME داخلی Traefik)
+
+Traefik ما ACME داخلی ندارد؛ سرتیفیکیت را بیرون از استک می‌گیری و فایل‌هایش
+را می‌گذاری در `~/botsaz/certs/`:
+
+```bash
+# ۱) نصب VESSL روی سرور
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/azavaxhuman/VESSL/main/vessl.sh)"
+
+# ۲) داخل منوی VESSL:
+#    [8] Settings        ← ایمیل + توکن Cloudflare (Edit zone DNS) را ذخیره کن
+#    [3] Check domain    ← دامنه‌ات را بده (preflight + تست staging)؛ باید پاس شود
+#    [2] Issue wildcard  ← دامنه را بده (hdi-code.ir و *.hdi-code.ir)
+#       مسیر خروجی را ~/botsaz/certs/ بده (اگر پیش‌فرض /certs داد، فایل‌ها را کپی کن):
+#       cp /certs/fullchain.pem /certs/privkey.pem ~/botsaz/certs/
+
+# ۳) ری‌استارت Traefik تا سرتیفیکیت فایلی را بردارد
+cd ~/botsaz && mkdir -p certs
+# (فایل‌های fullchain.pem و privkey.pem باید در certs/ باشند)
+docker compose restart traefik
+docker compose logs traefik | grep -i acme   # دیگر نباید خطای ACME ببینی
+```
+
+تمدید خودکار با کرون acme.sh انجام می‌شود (VESSL آن را نصب می‌کند) و فایل‌ها
+دوباره در همان مسیر نوشته می‌شوند؛ Traefik با `providers.file.watch` تغییر
+فایل را می‌بیند.
+
+> تست قبل از VESSL: `curl -sI https://acme-v02.api.letsencrypt.org/directory | head -1`
+> اگر از خودِ سرور خطای اتصال داد، LE از این سرور در دسترس نیست و VESSL هم
+> نمی‌تواند صادر کند — در آن صورت تنها راه بدون ACME، سرتیفیکیت Origin CA
+> کلودفلر است (از داشبورد: SSL/TLS ← Origin Server) با رکوردهای پروکسی‌شده.
+
+---
+
 ## حالت تانل کلودفلر (بدون صدور سرتیفیکیت روی سرور)
 
 اگر سرور به Let's Encrypt/ZeroSSL وصل نمی‌شود یا نمی‌خواهی ACME روی سرور باشد:
