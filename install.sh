@@ -51,7 +51,8 @@ prompt_env() { # name default [secret]
     printf -v "$name" '%s' "$default"; return
   fi
   if [ -n "$secret" ]; then
-    read -rsp "$name (blank = auto-generate): " value || true; echo
+    if [ -n "$default" ]; then hint="(blank = auto-generate)"; else hint="(blank = empty — paste the real value!)"; fi
+    read -rsp "$name $hint: " value || true; echo
   else
     read -rp "$name [$default]: " value || true
   fi
