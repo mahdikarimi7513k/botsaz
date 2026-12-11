@@ -19,10 +19,19 @@ export URL_PATH="${URL_PATH:-faoxima}"
 fail() { echo "[platform-entrypoint] FATAL: $*" >&2; exit 1; }
 
 # Required env (set by the provisioner per instance). Values are never echoed.
-for v in DB_HOST DB_NAME DB_USER DB_PASS TELEGRAM_BOT_TOKEN TELEGRAM_ADMIN_ID DOMAIN; do
+for v in DB_HOST DB_NAME DB_USER DB_PASS TELEGRAM_BOT_TOKEN TELEGRAM_ADMIN_ID; do
   eval "val=\${$v:-}"
   [ -n "$val" ] || fail "required env $v is empty"
 done
+# DOMAIN is only required in webhook mode. In polling mode (FAOXIMA_POLLING=1)
+# there is no public URL at all; Faoxima still wants a domainhosts value for
+# its internal links/cron URL building, so fall back to localhost.
+if [ "${FAOXIMA_POLLING:-0}" != "1" ]; then
+  [ -n "${DOMAIN:-}" ] || fail "required env DOMAIN is empty (webhook mode)"
+else
+  export DOMAIN="${DOMAIN:-localhost}"
+  echo "[platform-entrypoint] polling mode: no public domain/webhook (updates via getUpdates -> 127.0.0.1)"
+fi
 
 mkdir -p "$APP_DIR/cron" "$APP_DIR/cronbot/.runtime" "$APP_DIR/logs" \
          "$APP_DIR/storage/cache" "$APP_DIR/storage/private"

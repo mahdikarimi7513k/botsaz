@@ -1,0 +1,34 @@
+# M2 POLLING TEST (no domain, no tunnel, no Traefik route for the instance).
+# The instance container long-polls Telegram outbound and replays updates to
+# its local Faoxima. Only MariaDB is needed from the infra stack.
+# Usage:
+#   docker compose -f docker-compose.yml up -d mariadb
+#   <create DB m2poll + user m2poll via provisioner/root>
+#   docker compose -f docker-compose.yml -f docker-compose.m2-polling-test.yml up -d --build faoxima-m2poll
+#   docker compose -f docker-compose.yml -f docker-compose.m2-polling-test.yml logs -f faoxima-m2poll
+# TELEGRAM_BOT_TOKEN is taken from the root .env (gitignored).
+services:
+  faoxima-m2poll:
+    build:
+      context: ./products/faoxima
+      dockerfile: Dockerfile.platform
+    image: botsaz/faoxima:1.3.6-57d3a74
+    restart: "no"
+    environment:
+      DB_HOST: mariadb
+      DB_NAME: m2poll
+      DB_USER: m2poll
+      DB_PASS: ${M2POLL_DB_PASS:-m2poll-local-pass}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN must be set in .env}
+      TELEGRAM_ADMIN_ID: "9223498710"
+      FAOXIMA_POLLING: "1"
+      # No DOMAIN on purpose: polling mode falls back to localhost internally.
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    # customerdata = MariaDB. edge = NAT egress + external DNS only (Traefik
+    # publishes no route for this service: no labels). The customerdata
+    # network is internal:true (no egress at all), so polling needs edge.
+    # Final M3 design: a dedicated per-instance egress network (single
+    # container member = NAT/DNS out, no peer containers) replaces edge here.
+    networks: [edge, customerdata]

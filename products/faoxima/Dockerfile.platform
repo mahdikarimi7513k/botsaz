@@ -39,11 +39,13 @@ COPY platform/supervisord.conf /etc/supervisor/supervisord.conf
 COPY platform/entrypoint.sh /usr/local/bin/platform-entrypoint.sh
 COPY platform/wait-db.php /usr/local/bin/platform-wait-db.php
 COPY platform/verify-install.php /usr/local/bin/platform-verify.php
+COPY platform/poller.php /usr/local/bin/platform-poller.php
 
 RUN chmod +x /usr/local/bin/platform-entrypoint.sh \
     && nginx -t \
     && php -l /usr/local/bin/platform-wait-db.php \
     && php -l /usr/local/bin/platform-verify.php \
+    && php -l /usr/local/bin/platform-poller.php \
     && mkdir -p /var/www/faoxima/cron /var/www/faoxima/cronbot/.runtime \
                 /var/www/faoxima/logs /var/www/faoxima/storage/cache \
                 /var/www/faoxima/storage/private /var/log/supervisor \

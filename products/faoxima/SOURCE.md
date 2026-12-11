@@ -30,6 +30,7 @@ No upstream file was modified. All platform-specific behaviour lives outside
 | `platform/supervisord.conf` | Runs cron + php-fpm + nginx in the one instance container |
 | `platform/wait-db.php` | Waits until MariaDB accepts the instance credentials |
 | `platform/verify-install.php` | Verifies schema + seeded administrator after migrations |
+| `platform/poller.php` | No-domain delivery mode (`FAOXIMA_POLLING=1`): long-polls `getUpdates` and replays each update to local `index.php` with the WebhookAuth secret header; calls `deleteWebhook` first. Exits immediately in webhook mode |
 
 If a future change must touch upstream code itself, it will be kept as a
 separate patch file (repository `patches/` directory) applied on top of a

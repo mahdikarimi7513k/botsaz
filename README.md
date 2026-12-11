@@ -176,7 +176,32 @@ ngrok یک آدرس HTTPS تصادفی می‌دهد. برای تست اولیه
 
 ---
 
-## ۴) تست واقعی یک اینستنس فاکسیما (M2 — بعد از ساخته‌شدن ایمیج)
+## ۴) حالت پیش‌فرض فعلی: بدون دامنه و بدون تانل (Polling)
+
+برای اینکه پلتفرم بدون هیچ دامنه/سرتیفیکیت/تانلی کار کند، تحویل آپدیت‌های
+تلگرام به اینستنس‌های مشتری با **polling** انجام می‌شود نه webhook:
+کانتینر هر آپدیت را با `getUpdates` از تلگرام می‌گیرد و داخل خودش به
+فاکسیما تحویل می‌دهد (`products/faoxima/platform/poller.php`، متغیر
+`FAOXIMA_POLLING=1`، پیش‌فرض پلتفرم `INSTANCE_MODE=polling` در `.env.example`).
+ربات فروش هم ذاتاً polling است (Kurigram). در این حالت اینستنس فقط خروجی
+اینترنت (برای `api.telegram.org`) و دیتابیس MariaDB می‌خواهد.
+
+محدودیت‌های صادقانه‌ی این حالت (MVP):
+- مینی‌اپ و پنل وب فاکسیما آدرس عمومی ندارند ← مدیریت فقط داخل تلگرام.
+- درگاه‌های پرداخت داخل فاکسیما که کال‌بک عمومی می‌خواهند کار نمی‌کنند.
+- پرداخت کیف‌پول پلتفرم در این حالت دستی است (کارت‌به‌کارت با رسید و تأیید ادمین داخل ربات).
+- برگشت به حالت webhook با دامنه/`ACME` ممکن است (`INSTANCE_MODE=webhook`)، هر وقت خواستی.
+
+تست لوکال حالت polling (بدون دامنه/تونل/Traefik):
+```powershell
+docker compose -f docker-compose.yml up -d mariadb
+# ساخت دیتابیس m2poll + یوزر آن (مثل قدم ساخت دیتابیس پایین، با نام m2poll)
+docker compose -f docker-compose.yml -f docker-compose.m2-polling-test.yml up -d --build faoxima-m2poll
+docker compose -f docker-compose.yml -f docker-compose.m2-polling-test.yml logs -f faoxima-m2poll
+# در این حالت به @BotFather و یک آدرس عمومی نیازی نیست؛ فقط /start به ربات کافی است.
+```
+
+## ۵) تست واقعی یک اینستنس فاکسیما (M2 — حالت webhook با دامنه)
 
 پیش‌شرط‌ها:
 1. یک ربات تستی جدا از **@BotFather** بساز (غیر از ربات فروش `@Netamoz_bot`).
@@ -226,7 +251,7 @@ curl.exe -s "https://api.telegram.org/bot$token/getWebhookInfo"   # last_error_m
 
 ---
 
-## ۵) دستورات پرکاربرد و عیب‌یابی
+## ۶) دستورات پرکاربرد و عیب‌یابی
 
 ```bash
 docker compose ps                          # وضعیت سرویس‌ها
