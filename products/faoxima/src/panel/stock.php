@@ -1,0 +1,1360 @@
+<?php
+
+require_once __DIR__ . '/../src/bootstrap.php';
+$adminWebPage = 'stock.php';
+
+// legacy runtime bootstrap (global scope): session settings, config.php, ad_boot.php and library loads
+if (!defined('FAOXIMA_SKIP_BOTAPI_ROUTER')) {
+    define('FAOXIMA_SKIP_BOTAPI_ROUTER', true);
+}
+ini_set('session.cookie_samesite', 'Lax');
+ini_set('session.cookie_httponly', '1');
+session_start();
+require_once __DIR__ . '/../config.php';
+if (!@include_once __DIR__ . '/lib/ad_boot.php') { http_response_code(503); header('Retry-After: 3600'); exit; }
+require_once __DIR__ . '/lib/remaining.php';
+require_once __DIR__ . '/lib/bulk_delete.php';
+
+if (\Faoxima\Admin\Web\Pages\StockRequest::handle(
+        flash: $flash,
+        invoiceTableMissing: $invoiceTableMissing,
+        nationalPanels: $nationalPanels,
+        p: $p,
+        panelNameOf: $panelNameOf,
+        panels: $panels,
+        pdo: $pdo ?? null,
+        productByCode: $productByCode,
+        products: $products,
+        r: $r,
+        tableMissing: $tableMissing
+    ) !== true) {
+    unset($adminWebPage);
+    return;
+}
+if (\Faoxima\Admin\Web\Pages\StockActions::handle(
+        action: $action,
+        adminWebPage: $adminWebPage ?? null,
+        bad: $bad ?? null,
+        badSub: $badSub ?? null,
+        cfgFilter: $cfgFilter,
+        daysActive: $daysActive,
+        daysFilter: $daysFilter,
+        daysMode: $daysMode,
+        duplicate: $duplicate ?? null,
+        flash: $flash,
+        invoiceTableMissing: $invoiceTableMissing ?? null,
+        n: $n ?? null,
+        name: $name,
+        nationalPanels: $nationalPanels ?? null,
+        ok: $ok,
+        panelNameOf: $panelNameOf ?? null,
+        payload: $payload,
+        pdo: $pdo ?? null,
+        productByCode: $productByCode ?? null,
+        remainingOf: $remainingOf,
+        scanTruncated: $scanTruncated,
+        selectedShelf: $selectedShelf,
+        sh: $sh,
+        shelfCounts: $shelfCounts,
+        stmt: $stmt,
+        tableMissing: $tableMissing ?? null,
+        viewShelfId: $viewShelfId
+    ) !== true) {
+    unset($adminWebPage);
+    return;
+}
+if (\Faoxima\Admin\Web\Pages\StockSearchResults::handle(
+        adminWebPage: $adminWebPage ?? null,
+        allowedStatuses: $allowedStatuses,
+        cfgFilter: $cfgFilter,
+        cfgPage: $cfgPage,
+        cfgPages: $cfgPages,
+        cfgQ: $cfgQ,
+        cfgTotal: $cfgTotal,
+        daysActive: $daysActive ?? null,
+        daysFilter: $daysFilter ?? null,
+        daysMode: $daysMode ?? null,
+        flash: $flash,
+        invoiceTableMissing: $invoiceTableMissing ?? null,
+        params: $params,
+        pdo: $pdo ?? null,
+        r: $r,
+        remainingOf: $remainingOf,
+        row: $row,
+        scanTruncated: $scanTruncated,
+        selectedShelf: $selectedShelf,
+        sh: $sh,
+        shelfConfigs: $shelfConfigs,
+        shelfCounts: $shelfCounts,
+        shelfDays: $shelfDays,
+        shelves: $shelves,
+        sid: $sid,
+        st: $st,
+        stmt: $stmt,
+        tableMissing: $tableMissing ?? null,
+        viewShelfId: $viewShelfId ?? null
+    ) !== true) {
+    unset($adminWebPage);
+    return;
+}
+
+unset($adminWebPage);
+?>
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>انبار شبکه ملی | پنل فاکسیما</title>
+    <link rel="stylesheet" href="css/theme.css?v=stock110">
+    <link rel="stylesheet" href="css/admin-extra.css?v=flat39">
+    <link rel="stylesheet" href="css/components.css?v=flat33">
+    <script src="js/money-input.js?v=fx1" defer></script>
+    <script src="js/theme.js?v=dark62" defer></script>
+    <style>
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+            gap: var(--space-4);
+        }
+
+        .shelf-card {
+            background: var(--surface-2);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            transition: box-shadow .15s, border-color .15s;
+        }
+
+        .shelf-card:hover {
+            border-color: var(--border-mid);
+            box-shadow: none;
+        }
+
+        .shelf-card__head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            padding: var(--space-3) var(--space-4);
+            background: rgba(0, 0, 0, .05);
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .shelf-card__title {
+            font-size: var(--text-md);
+            font-weight: 600;
+            line-height: 1.5;
+        }
+
+        .shelf-card__body {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: var(--space-4);
+            font-size: var(--text-sm);
+            line-height: 1.6;
+        }
+
+        .shelf-card__body>div {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .shelf-card__body .svg-icon {
+            margin-inline-start: 0;
+            flex-shrink: 0;
+        }
+
+        .shelf-card__body .svg-icon+* {
+            margin-inline-start: 0;
+        }
+
+        .shelf-card__key {
+            color: var(--text-muted);
+        }
+
+        .shelf-card__stats {
+            margin: var(--space-2) 0;
+        }
+
+        .shelf-card__foot {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            padding-top: var(--space-3);
+            border-top: 1px dashed var(--border-soft);
+        }
+
+        .shelf-card__foot form {
+            margin: 0;
+        }
+
+        .shelf-card__manage {
+            flex: 1 1 auto;
+            justify-content: center;
+        }
+
+        .config-row {
+            padding: var(--space-4);
+            margin-bottom: var(--space-3);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-md);
+            background: var(--surface-2);
+            transition: border-color .15s;
+        }
+
+        .config-row:hover {
+            border-color: var(--border-mid);
+        }
+
+        .config-row--disabled {
+            opacity: .62;
+        }
+
+        .config-row__head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: var(--space-3);
+            margin-bottom: var(--space-3);
+        }
+
+        .config-row__info {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            flex: 1 1 auto;
+            min-width: 0;
+            font-size: var(--text-md);
+            font-weight: 700;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+
+        .config-row__actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            flex-shrink: 0;
+        }
+
+        .config-row__actions form {
+            margin: 0;
+        }
+
+        .config-meta-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border: 1px solid var(--border-soft);
+            border-radius: 100px;
+            background: var(--surface-3);
+            color: var(--text-muted);
+            font-size: var(--text-xs);
+            font-weight: 500;
+            line-height: 1.5;
+            white-space: nowrap;
+        }
+
+        .config-meta-tag .svg-icon,
+        .config-meta-tag svg {
+            width: 12px;
+            height: 12px;
+            flex-shrink: 0;
+            margin-inline-start: 0;
+        }
+
+        .config-meta-tag .svg-icon+* {
+            margin-inline-start: 0;
+        }
+
+        .config-meta-tag--accent {
+            color: var(--accent);
+            border-color: var(--accent-mid);
+            background: var(--accent-soft);
+        }
+
+        .config-content-wrap {
+            margin-top: var(--space-1);
+            padding: var(--space-2) var(--space-3);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-md);
+            background: var(--surface-3);
+        }
+
+        .config-content {
+            max-height: 56px;
+            overflow: hidden;
+            direction: ltr;
+            text-align: left;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.6;
+            word-break: break-all;
+        }
+
+        .config-sub-link {
+            margin-top: 7px;
+            padding-top: 7px;
+            border-top: 1px dashed var(--border-soft);
+            direction: ltr;
+            text-align: left;
+            color: var(--accent);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            word-break: break-all;
+        }
+
+        .entry-mode-error {
+            align-items: flex-start;
+        }
+
+        .entry-mode-error span {
+            line-height: 1.7;
+        }
+
+        @media (max-width: 600px) {
+            .stock-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .config-row {
+                padding: var(--space-3);
+            }
+
+            .config-row__head {
+                flex-direction: column;
+                align-items: stretch;
+                gap: var(--space-3);
+            }
+
+            .config-row__actions {
+                width: 100%;
+                justify-content: flex-end;
+                gap: var(--space-2);
+            }
+
+            .config-row__actions form {
+                flex: 1 1 auto;
+                margin: 0;
+            }
+
+            .config-row__actions .btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .config-row__meta {
+                gap: 6px var(--space-3);
+            }
+
+            .shelf-card__foot .btn {
+                flex: 1 1 auto;
+                justify-content: center;
+            }
+        }
+        .fx-page-stock .stock-grid { gap: 18px; align-items: start; }
+        .fx-page-stock .shelf-card {
+            background: radial-gradient(ellipse at 0% 0%, var(--accent-soft), transparent 65%), var(--surface-1);
+            border-radius: 20px;
+            border-color: var(--border-soft);
+        }
+        .fx-page-stock .shelf-card__head { padding: 18px 20px; background: transparent; gap: 12px; }
+        .fx-page-stock .shelf-card__title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+        .fx-page-stock .shelf-card__symbol { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+        .fx-page-stock .shelf-card__symbol .svg-icon { width: 22px; height: 22px; }
+        .fx-page-stock .shelf-card__body { padding: 18px 20px 20px; gap: 14px; font-size: 12px; }
+        .fx-page-stock .shelf-card__body > div:not(.stat-row):not(.shelf-card__foot) { justify-content: space-between; align-items: baseline; }
+        .fx-page-stock .shelf-card__body > div > :last-child { min-width: 0; overflow-wrap: anywhere; }
+        .fx-page-stock .shelf-card__key { flex-shrink: 0; font-size: 11px; }
+        .fx-page-stock .shelf-card__price { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .fx-page-stock .shelf-card__price .currency-unit { font-size: 10px; }
+        .fx-page-stock .shelf-card__stats { padding: 12px 0; margin: 0; gap: 8px; }
+        .fx-page-stock .shelf-card__stats .stat-chip { padding: 6px 10px; min-height: 30px; font-size: 11px; }
+        .fx-page-stock .shelf-card__foot { padding-top: 14px; border-top-style: solid; gap: 8px; }
+        .fx-page-stock .shelf-card__foot .btn { min-height: 38px; border-radius: 11px; font-size: 11px; }
+        .fx-page-stock > .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 18px; }
+        .fx-page-stock > .stat-row .stat-chip { display: flex; align-items: center; gap: 8px; min-height: 68px; padding: 14px 18px; border-radius: 16px; background: radial-gradient(ellipse at 0% 0%, var(--accent-soft), transparent 72%), var(--surface-1); border-color: var(--border-soft); color: var(--text-muted); font-size: 12px; }
+        .fx-page-stock > .stat-row .stat-chip strong { margin-inline-start: auto; color: var(--text-main); font-size: 24px; font-variant-numeric: tabular-nums; }
+        .fx-page-stock > .stat-row .stat-chip .svg-icon { color: var(--accent-ink); width: 20px; height: 20px; }
+        .fx-page-stock .cfg-filterbar { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; padding: 0 20px; margin-bottom: 20px; border-radius: 20px; background: radial-gradient(ellipse at 100% 0%, var(--accent-soft), transparent 65%), var(--surface-1); border: 1px solid var(--border-soft); }
+        .fx-page-stock .cfg-filterbar > .cfg-filterbar__row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; width: auto; min-width: 0; margin: 0; padding: 16px 0; border: 0; }
+        .fx-page-stock .cfg-filterbar > form.cfg-filterbar__row { grid-column: 1 / -1; border-bottom: 1px solid var(--border-soft); }
+        .fx-page-stock .cfg-filterbar__label { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 11px; }
+        .fx-page-stock .cfg-filterbar .form-control { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 12px; font-size: 12px; min-height: 40px; }
+        .fx-page-stock .cfg-filterbar .btn { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 11px; }
+        .fx-page-stock .cfg-seg { background: var(--surface-2); padding: 4px; gap: 4px; border-radius: 12px; }
+        .fx-page-stock .cfg-seg .btn-primary { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; }
+        .fx-page-stock .cfg-daysfilter { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; margin: 0; }
+        .fx-page-stock .cfg-daysfilter select.form-control { width: 112px; flex: 0 1 112px; min-width: 100px; }
+        .fx-page-stock .cfg-daysfilter input.form-control { width: 76px; flex: 0 1 76px; min-width: 60px; text-align: center; }
+        .fx-page-stock .cfg-filterbar > .cfg-filterbar__row--split { grid-column: 1 / -1; border-top: 1px solid var(--border-soft); }
+        .fx-page-stock .config-row { background: var(--surface-1); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
+        .fx-page-stock .config-content-wrap { background: var(--surface-2); border-color: var(--border-soft); padding: 12px 14px; }
+        .fx-page-stock .config-content { max-height: 72px; line-height: 1.9; }
+        .fx-page-stock .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 220px; padding: 32px 20px; background: radial-gradient(ellipse at 0% 0%, var(--accent-soft), transparent 65%), var(--surface-1); border-radius: 20px; border: 1px solid var(--border-soft); }
+        .fx-page-stock .empty-state > .svg-icon { width: 52px; height: 52px; padding: 12px; box-sizing: content-box; color: var(--accent-ink); background: var(--accent-soft); border-radius: 22px; }
+        .fx-page-stock .empty-state__text { margin: 0; color: var(--text-muted); font-size: 13px; }
+        .fx-page-stock .empty-state__action { margin: 0; font-size: 12px; }
+        .fx-page-stock .modal-box { border-radius: 22px; border: 1px solid var(--border-soft); background: var(--surface-1); }
+        .fx-page-stock .modal-head { padding: 20px 24px; background: radial-gradient(ellipse at 100% 0%, var(--accent-soft), transparent 70%), var(--surface-1); border-bottom: 1px solid var(--border-soft); }
+        .fx-page-stock .modal-head__title { font-size: 16px; line-height: 1.7; }
+        .fx-page-stock .modal-box > form { padding: 22px 24px; }
+        .fx-page-stock .modal-box .form-group { margin-bottom: 20px; }
+        .fx-page-stock .modal-box .form-label { font-size: 12px; margin-bottom: 9px; }
+        .fx-page-stock .modal-box .form-control { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 12px; font-size: 12px; }
+        .fx-page-stock .modal-box .form-control:focus { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+        .fx-page-stock .entry-mode-group { background: transparent; border: 0; padding: 0; }
+        .fx-page-stock .entry-mode-group__title { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+        .fx-page-stock .entry-mode-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .fx-page-stock .mode-pill { border-width: 1px; border-color: var(--border-soft); background: var(--surface-2); border-radius: 14px; padding: 16px; min-width: 0; margin: 0; }
+        .fx-page-stock .mode-pill:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+        .fx-page-stock .mode-pill:focus-within { outline: 2px solid var(--accent-soft); outline-offset: 3px; }
+        .fx-page-stock .mode-pill__title { font-size: 13px; }
+        .fx-page-stock .mode-pill__hint { font-size: 11px; }
+        .fx-page-stock .modal-foot { padding: 18px 0 0; margin-top: 20px; border-top: 1px solid var(--border-soft); gap: 8px; }
+        @media (max-width: 1000px) {
+            .fx-page-stock .cfg-filterbar { grid-template-columns: 1fr; }
+            .fx-page-stock .cfg-filterbar > .cfg-filterbar__row:nth-child(2) { border-bottom: 1px solid var(--border-soft); }
+        }
+        @media (max-width: 600px) {
+            .fx-page-stock > .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .fx-page-stock > .stat-row .stat-chip { padding: 12px; min-height: 60px; gap: 5px; font-size: 10px; }
+            .fx-page-stock > .stat-row .stat-chip strong { font-size: 20px; }
+            .fx-page-stock .cfg-filterbar { padding: 0 14px; }
+            .fx-page-stock .cfg-filterbar .cfg-actions { width: 100%; margin: 0; }
+            .fx-page-stock .cfg-filterbar .cfg-actions form { flex: 1 1 auto; }
+            .fx-page-stock .cfg-filterbar .cfg-actions .btn { width: 100%; }
+            .fx-page-stock .cfg-daysfilter .cfg-filterbar__label { width: 100%; }
+            .fx-page-stock .entry-mode-options { gap: 8px; }
+            .fx-page-stock .mode-pill { padding: 12px; gap: 7px; }
+            .fx-page-stock .modal-head { padding: 16px; }
+            .fx-page-stock .modal-head__title { font-size: 14px; }
+            .fx-page-stock .modal-box > form { padding: 18px 16px; }
+            .fx-page-stock .shelf-card__head, .fx-page-stock .shelf-card__body { padding: 16px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <section id="container">
+        <?php include("header.php"); ?>
+
+        <section id="main-content">
+            <div class="wrapper fx-page-stock">
+
+                <?php if ($selectedShelf):  ?>
+
+                    <div class="page-head">
+                        <div>
+                            <div class="page-head__title">
+                                <a href="stock.php" class="page-head__back"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('arrow-left', 'svg-icon svg-sm'); ?></a>
+                                <?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-lg'); ?>
+                                <?php echo htmlspecialchars($selectedShelf['name'], ENT_QUOTES, 'UTF-8'); ?>
+                            </div>
+                            <div class="page-head__sub">
+                                محصول: <b><?php echo htmlspecialchars($selectedShelf['product_name'] ?? '—', ENT_QUOTES); ?></b>
+                                · حجم: <?php echo ((float)$selectedShelf['volume_gb'] === 0.0) ? 'نامحدود' : (float)$selectedShelf['volume_gb'] . ' گیگ'; ?>
+                                · مدت: <?php echo (int)$selectedShelf['service_days']; ?> روز
+                                · قیمت: <?php echo number_format((int)$selectedShelf['price']); ?> <small class="currency-unit">تومان</small>
+                            </div>
+                        </div>
+                        <div>
+                            <button class="btn btn-primary" onclick="openModal('modal-add-configs')">
+                                <?php echo \Faoxima\Admin\Web\Support\Icons::icon('plus', 'svg-icon svg-sm'); ?>
+                                <span>افزودن کانفیگ</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <?php if ($flash['ok']): ?><div class="alert alert-success"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-check', 'svg-icon'); ?><span><?php echo htmlspecialchars($flash['ok'], ENT_QUOTES); ?></span></div><?php endif; ?>
+                    <?php if ($flash['err']): ?><div class="alert alert-danger"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?><span><?php echo $flash['err']; ?></span></div><?php endif; ?>
+
+                    <?php $counts = $shelfCounts[$viewShelfId] ?? ['total' => 0, 'active' => 0, 'reserved' => 0, 'delivered' => 0, 'disabled' => 0]; ?>
+                    <div class="stat-row">
+                        <div class="stat-chip">کل: <strong><?php echo $counts['total']; ?></strong></div>
+                        <div class="stat-chip stat-chip--success"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-check', 'svg-icon svg-sm'); ?> موجود: <strong><?php echo $counts['active']; ?></strong></div>
+                        <div class="stat-chip stat-chip--accent"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-sm'); ?> تحویل شده: <strong><?php echo $counts['delivered']; ?></strong></div>
+                        <?php if ($counts['reserved'] > 0): ?><div class="stat-chip stat-chip--warning"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('lock', 'svg-icon svg-sm'); ?> رزرو: <strong><?php echo $counts['reserved']; ?></strong></div><?php endif; ?>
+                    </div>
+
+                    <?php $cfgFilter = $cfgFilter ?? 'all';
+                    $cfgPage = $cfgPage ?? 1;
+                    $cfgPages = $cfgPages ?? 1;
+                    $cfgTotal = $cfgTotal ?? 0;
+                    $shelfDays = $shelfDays ?? 0; ?>
+                    <?php
+
+                    $cfgQ = $cfgQ ?? '';
+                    $stockQs = function (array $over = []) use ($viewShelfId, $cfgFilter, $daysFilter, $daysMode, $cfgQ) {
+                        $qp = ['shelf' => $viewShelfId, 'cstatus' => $cfgFilter];
+                        if ($cfgQ !== '') $qp['q'] = $cfgQ;
+                        if ($daysFilter !== null) {
+                            $qp['days'] = $daysFilter;
+                            $qp['dmode'] = $daysMode;
+                        }
+                        foreach ($over as $k => $v) {
+                            if ($v === null || $v === '') unset($qp[$k]);
+                            else $qp[$k] = $v;
+                        }
+                        return htmlspecialchars(http_build_query($qp), ENT_QUOTES);
+                    };
+                    ?>
+                    <?php if ($daysFilter !== null && $invoiceTableMissing): ?>
+                        <div class="alert alert-warning"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?><span>جدول فاکتورها (invoice) در دسترس نیست، بنابراین فیلتر روزهای باقی‌مانده اعمال نشد.</span></div>
+                    <?php endif; ?>
+                    <?php if ($scanTruncated): ?>
+                        <div class="alert alert-warning"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?><span>برای این فیلتر فقط <?php echo (int)FAOXIMA_REMAINING_SCAN_CAP; ?> کانفیگ آخر بررسی شد. ممکن است موارد قدیمی‌تری هم مطابق فیلتر باشند که در این لیست دیده نمی‌شوند.</span></div>
+                    <?php endif; ?>
+                    <?php
+                    $daysHiddenBar = '';
+                    if ($daysFilter !== null) {
+                        $daysHiddenBar = '<input type="hidden" name="days" value="' . (int)$daysFilter . '">'
+                            . '<input type="hidden" name="dmode" value="' . htmlspecialchars($daysMode, ENT_QUOTES) . '">';
+                    }
+                    ?>
+                    <div class="cfg-filterbar">
+                        <?php // Row 0 — text search
+                        ?>
+                        <form method="GET" action="stock.php" class="cfg-filterbar__row">
+                            <input type="hidden" name="shelf" value="<?php echo $viewShelfId; ?>">
+                            <input type="hidden" name="cstatus" value="<?php echo htmlspecialchars($cfgFilter, ENT_QUOTES); ?>">
+                            <?php if ($daysFilter !== null): ?>
+                                <input type="hidden" name="days" value="<?php echo (int)$daysFilter; ?>">
+                                <input type="hidden" name="dmode" value="<?php echo htmlspecialchars($daysMode, ENT_QUOTES); ?>">
+                            <?php endif; ?>
+                            <input type="search" name="q" class="form-control" style="flex:1 1 240px; min-width:0;" placeholder="جستجو در محتوا، کاربر یا لینک سابسکریپشن…" value="<?php echo htmlspecialchars($cfgQ, ENT_QUOTES); ?>">
+                            <button type="submit" class="btn btn-sm btn-primary"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('search', 'svg-icon svg-sm'); ?> جستجو</button>
+                            <?php if ($cfgQ !== ''): ?><a href="stock.php?<?php echo $stockQs(['q' => null, 'cpage' => null]); ?>" class="btn btn-sm btn-outline">حذف فیلتر</a><?php endif; ?>
+                        </form>
+                        <?php // Row 1 — status segments
+                        ?>
+                        <div class="cfg-filterbar__row">
+                            <span class="cfg-filterbar__label"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('filter', 'svg-icon svg-sm'); ?> وضعیت:</span>
+                            <div class="cfg-seg" role="group" aria-label="فیلتر وضعیت">
+                                <?php
+                                $cfgFilters = [
+                                    'all'       => 'همه',
+                                    'active'    => \Faoxima\Admin\Web\Support\Icons::icon('circle-check', 'svg-icon svg-sm') . ' موجود',
+                                    'delivered' => \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-sm') . ' تحویل شده',
+                                ];
+                                foreach ($cfgFilters as $fk => $fl):
+                                    $isActive = ($cfgFilter === $fk);
+                                ?>
+                                    <a href="stock.php?<?php echo $stockQs(['cstatus' => $fk, 'cpage' => null]); ?>"
+                                        class="btn btn-sm <?php echo $isActive ? 'btn-primary' : 'btn-outline'; ?>"
+                                        <?php echo $isActive ? 'aria-current="true"' : ''; ?>><?php echo $fl; ?></a>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <?php // Row 2 — remaining-days range filter 
+                        ?>
+                        <div class="cfg-filterbar__row">
+                            <form method="GET" action="stock.php" class="cfg-daysfilter">
+                                <input type="hidden" name="shelf" value="<?php echo $viewShelfId; ?>">
+                                <input type="hidden" name="cstatus" value="<?php echo htmlspecialchars($cfgFilter, ENT_QUOTES); ?>">
+                                <span class="cfg-filterbar__label"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('hourglass', 'svg-icon svg-sm'); ?> روز مانده:</span>
+                                <select name="dmode" class="form-control" aria-label="نوع مقایسه روز مانده">
+                                    <option value="lte" <?php echo $daysMode === 'lte' ? 'selected' : ''; ?>>کمتر از</option>
+                                    <option value="eq" <?php echo $daysMode === 'eq'  ? 'selected' : ''; ?>>برابر</option>
+                                    <option value="gte" <?php echo $daysMode === 'gte' ? 'selected' : ''; ?>>بیشتر از</option>
+                                </select>
+                                <input type="number" name="days" min="0" step="1" class="form-control" placeholder="روز"
+                                    value="<?php echo $daysFilter !== null ? (int)$daysFilter : ''; ?>" aria-label="تعداد روز مانده">
+                                <button type="submit" class="btn btn-sm <?php echo $daysFilter !== null ? 'btn-primary' : 'btn-outline'; ?>">
+                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('filter', 'svg-icon svg-sm'); ?> اعمال
+                                </button>
+                                <?php if ($daysFilter !== null): ?>
+                                    <a class="btn btn-sm btn-outline" title="حذف فیلتر روز"
+                                        href="stock.php?<?php echo $stockQs(['days' => null, 'dmode' => null, 'cpage' => null]); ?>">
+                                        <?php echo \Faoxima\Admin\Web\Support\Icons::icon('xmark', 'svg-icon svg-sm'); ?> پاک کردن
+                                    </a>
+                                <?php endif; ?>
+                            </form>
+                        </div>
+
+                        <?php // Row 3 — bulk maintenance actions, isolated from the filters 
+                        ?>
+                        <div class="cfg-filterbar__row cfg-filterbar__row--split">
+                            <span class="cfg-filterbar__label"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?> عملیات گروهی:</span>
+                            <div class="cfg-actions">
+                                <?php if ($counts['active'] > 0): ?>
+                                    <form method="POST" action="stock.php"
+                                        onsubmit="return confirm('همه <?php echo $counts['active']; ?> کانفیگ فعال این انبار برای همیشه از دیتابیس حذف شوند؟ این عمل بازگشت‌پذیر نیست.');">
+                                        <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                        <input type="hidden" name="_action" value="delete_active_configs">
+                                        <input type="hidden" name="shelf_id" value="<?php echo $viewShelfId; ?>">
+                                        <?php echo $daysHiddenBar; ?>
+                                        <button type="submit" class="btn btn-sm btn-soft-danger">
+                                            <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?>
+                                            حذف فعال‌ها
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+                                <?php if ($daysFilter !== null): ?>
+                                    <span class="btn btn-sm btn-outline btn-outline-danger is-disabled"
+                                        title="با فعال بودن فیلتر روز غیرفعال است — برای حذف موارد فیلترشده از انتخاب گروهی استفاده کنید.">
+                                        <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?>
+                                        حذف دائمی این فیلتر از دیتابیس
+                                    </span>
+                                <?php else: ?>
+                                    <form method="POST" action="stock.php"
+                                        onsubmit="return confirm('<?php echo $cfgFilter === 'all' ? 'همه کانفیگ‌های این انبار' : 'کانفیگ‌های فیلترشده'; ?> برای همیشه از دیتابیس حذف شوند؟ این عمل بازگشت‌پذیر نیست.');">
+                                        <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                        <input type="hidden" name="_action" value="delete_filtered_configs">
+                                        <input type="hidden" name="shelf_id" value="<?php echo $viewShelfId; ?>">
+                                        <input type="hidden" name="cstatus" value="<?php echo htmlspecialchars($cfgFilter, ENT_QUOTES); ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline btn-outline-danger">
+                                            <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?>
+                                            حذف دائمی <?php echo $cfgFilter === 'all' ? 'کل' : 'این فیلتر'; ?> از دیتابیس
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if (empty($shelfConfigs)): ?>
+                        <div class="card empty-state">
+                            <?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-2xl'); ?>
+                            <div class="empty-state__text"><?php echo ($cfgTotal === 0 && $cfgFilter !== 'all') ? 'کانفیگی با این فیلتر یافت نشد.' : 'هنوز کانفیگی در این انبار ثبت نشده است.'; ?></div>
+                            <button class="btn btn-primary empty-state__action" onclick="openModal('modal-add-configs')">افزودن اولین کانفیگ</button>
+                        </div>
+                    <?php else: ?>
+                        <?php  ?>
+                        <form method="POST" action="stock.php" id="stock-bulk-form" style="display:none;"
+                            onsubmit="return faoximaStockBulkConfirm();">
+                            <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                            <input type="hidden" name="_action" value="stock_bulk_delete">
+                            <input type="hidden" name="shelf_id" value="<?php echo $viewShelfId; ?>">
+                            <input type="hidden" name="cstatus" value="<?php echo htmlspecialchars($cfgFilter, ENT_QUOTES); ?>">
+                            <input type="hidden" name="cpage" value="<?php echo (int)$cfgPage; ?>">
+                            <?php if ($daysFilter !== null): ?>
+                                <input type="hidden" name="days" value="<?php echo (int)$daysFilter; ?>">
+                                <input type="hidden" name="dmode" value="<?php echo htmlspecialchars($daysMode, ENT_QUOTES); ?>">
+                            <?php endif; ?>
+                        </form>
+                        <div class="bulk-bar" id="stock-bulk-bar">
+                            <label class="bulk-bar__all"><input type="checkbox" id="stock-bulk-all"><span>انتخاب همه‌ی این صفحه</span></label>
+                            <span class="bulk-bar__count" id="stock-bulk-count">موردی انتخاب نشده</span>
+                            <div class="bulk-bar__actions">
+                                <button type="submit" form="stock-bulk-form" class="btn btn-sm btn-outline btn-outline-danger bulk-bar__btn js-bulk-delete-btn" id="stock-bulk-btn" style="display:none;">
+                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?> حذف انتخاب‌شده‌ها
+                                </button>
+                            </div>
+                        </div>
+                        <div class="stock-configs-list">
+                            <?php foreach ($shelfConfigs as $cfg):
+                                [$stLabel, $stClass] = \Faoxima\Admin\Web\Pages\StockRequestHelpers::faoxima_stock_status_label((string)$cfg['status']);
+                                $cfgStatus = (string)$cfg['status'];
+                                $cfgId = (int)$cfg['id'];
+                                $rem = $remainingOf[$cfgId] ?? null;
+                            ?>
+                                <div class="config-row<?php echo $cfgStatus === 'disabled' ? ' config-row--disabled' : ''; ?>">
+                                    <div class="config-row__head">
+                                        <div class="config-row__info">
+                                            <input type="checkbox" class="row-check" form="stock-bulk-form" name="ids[]"
+                                                value="<?php echo $cfgId; ?>"
+                                                <?php echo $cfgStatus === 'delivered' || $cfgStatus === 'reserved' ? 'data-live="1"' : ''; ?>
+                                                aria-label="انتخاب این کانفیگ برای حذف گروهی">
+                                            <span class="badge <?php echo $stClass; ?>"><?php echo $stLabel; ?></span>
+                                            <?php if ($rem !== null): ?>
+                                                <?php echo \Faoxima\Admin\Web\Support\Remaining::faoxima_remaining_badge($rem); ?>
+                                            <?php elseif ($shelfDays > 0): ?>
+                                                <span class="config-meta-tag"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('hourglass', 'svg-icon svg-sm'); ?> مدت: <?php echo (int)$shelfDays; ?> روز</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($cfg['sub_link'])): ?>
+                                                <span class="config-meta-tag config-meta-tag--accent"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('link', 'svg-icon svg-sm'); ?> سابسکریپشن دارد</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($cfg['assigned_user'])): ?>
+                                                <span class="config-meta-tag"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('user', 'svg-icon svg-sm'); ?> <?php echo htmlspecialchars((string)$cfg['assigned_user'], ENT_QUOTES); ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($cfgStatus === 'reserved' || $cfgStatus === 'delivered'): ?>
+                                                <span class="config-meta-tag"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('lock', 'svg-icon svg-sm'); ?> متصل به سرویس</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="config-row__actions">
+                                            <?php
+                                            $daysHidden = '';
+                                            if ($daysFilter !== null) {
+                                                $daysHidden = '<input type="hidden" name="days" value="' . (int)$daysFilter . '">'
+                                                    . '<input type="hidden" name="dmode" value="' . htmlspecialchars($daysMode, ENT_QUOTES) . '">';
+                                            }
+                                            ?>
+                                            <form method="POST" action="stock.php" onsubmit="return confirm('این کانفیگ برای همیشه از دیتابیس حذف شود؟ این عمل بازگشت‌پذیر نیست.');">
+                                                <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                                <input type="hidden" name="_action" value="delete_config_hard">
+                                                <input type="hidden" name="config_id" value="<?php echo $cfgId; ?>">
+                                                <input type="hidden" name="shelf_id" value="<?php echo $viewShelfId; ?>">
+                                                <input type="hidden" name="cstatus" value="<?php echo htmlspecialchars($cfgFilter, ENT_QUOTES); ?>">
+                                                <input type="hidden" name="cpage" value="<?php echo (int)$cfgPage; ?>">
+                                                <?php echo $daysHidden; ?>
+                                                <button type="submit" class="btn btn-sm btn-outline btn-outline-danger" title="حذف دائمی از دیتابیس">
+                                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?> حذف دائمی
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <div class="config-content-wrap">
+                                        <?php if (!empty($cfg['content'])): ?>
+                                            <div class="config-content"><?php echo htmlspecialchars($cfg['content'], ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <?php endif; ?>
+                                        <?php if (!empty($cfg['sub_link'])): ?>
+                                            <div class="config-sub-link">SUB: <?php echo htmlspecialchars($cfg['sub_link'], ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php if ($cfgPages > 1 && count($shelfConfigs) > 500): ?>
+                            <div class="cfg-pagination">
+                                <?php if ($cfgPage > 1): ?>
+                                    <a class="btn btn-sm btn-outline" href="stock.php?<?php echo $stockQs(['cpage' => $cfgPage - 1]); ?>">‹ قبل</a>
+                                <?php else: ?>
+                                    <span class="btn btn-sm btn-outline is-disabled">‹ قبل</span>
+                                <?php endif; ?>
+                                <span class="cfg-pagination__info">صفحه <strong><?php echo $cfgPage; ?></strong> از <strong><?php echo $cfgPages; ?></strong> — <?php echo $cfgTotal; ?> مورد</span>
+                                <?php if ($cfgPage < $cfgPages): ?>
+                                    <a class="btn btn-sm btn-outline" href="stock.php?<?php echo $stockQs(['cpage' => $cfgPage + 1]); ?>">بعد ›</a>
+                                <?php else: ?>
+                                    <span class="btn btn-sm btn-outline is-disabled">بعد ›</span>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+
+                    <div id="modal-add-configs" class="modal-overlay">
+                        <div class="modal-box" style="max-width: 720px;">
+                            <div class="modal-head">
+                                <span class="modal-head__title">افزودن کانفیگ به انبار «<?php echo htmlspecialchars($selectedShelf['name'], ENT_QUOTES); ?>»</span>
+                                <button type="button" class="modal-close" onclick="closeModal('modal-add-configs')">&times;</button>
+                            </div>
+                            <form method="POST" action="stock.php" id="add-configs-form">
+                                <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                <input type="hidden" name="_action" value="add_configs">
+                                <input type="hidden" name="shelf_id" value="<?php echo $viewShelfId; ?>">
+
+
+                                <div class="form-group entry-mode-group">
+                                    <div class="entry-mode-group__title">نوع ورود</div>
+                                    <div class="entry-mode-options">
+                                        <label class="mode-pill" data-mode="single">
+                                            <input type="radio" name="entry_mode" value="single" checked>
+                                            <div class="mode-pill__text">
+                                                <div class="mode-pill__title"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('plus', 'svg-icon svg-sm'); ?> تکی</div>
+                                                <small class="mode-pill__hint">یک کانفیگ یا لینک</small>
+                                            </div>
+                                        </label>
+                                        <label class="mode-pill" data-mode="bulk">
+                                            <input type="radio" name="entry_mode" value="bulk">
+                                            <div class="mode-pill__text">
+                                                <div class="mode-pill__title"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-sm'); ?> دسته‌ای</div>
+                                                <small class="mode-pill__hint">چند کانفیگ/لینک با هم</small>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div id="entry-mode-error" class="alert alert-danger entry-mode-error" style="display:none;">
+                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('xmark', 'svg-icon svg-sm'); ?>
+                                    <span></span>
+                                </div>
+
+
+                                <div id="mode-single-fields">
+                                    <div class="form-group">
+                                        <label class="form-label">کانفیگ یا لینک</label>
+                                        <textarea name="configs" rows="4" class="form-control single-cfg cfg-textarea"
+                                            placeholder="vmess://..."></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="mode-pill mode-pill--wide">
+                                            <input type="checkbox" name="has_sub_link" id="stock-single-sub-toggle" value="1">
+                                            <div class="mode-pill__text">
+                                                <div class="mode-pill__title"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('link', 'svg-icon svg-sm'); ?> لینک اشتراک</div>
+                                                <small class="mode-pill__hint">اگر این کانفیگ لینک اشتراک مجزا دارد، فعال کنید.</small>
+                                            </div>
+                                        </label>
+                                    </div>
+                                    <div class="form-group" id="stock-single-sub-wrap" style="display:none;">
+                                        <label class="form-label">آدرس لینک اشتراک</label>
+                                        <input type="text" name="single_sub_link" id="stock-single-sub-input" class="form-control" placeholder="https://sub.example.com/...">
+                                    </div>
+                                </div>
+
+                                <div id="mode-bulk-fields" style="display:none;">
+                                    <input type="hidden" name="items_json" id="stock-bulk-items-json">
+                                    <div class="card" style="padding:15px; background:var(--surface-2); margin-bottom:15px; border:1px solid var(--border-soft);">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                                            <span class="badge badge-accent" id="stock-bulk-step-badge">کانفیگ ۱ از ۱</span>
+                                            <button type="button" class="btn btn-sm btn-outline btn-outline-danger" id="stock-bulk-del-step" style="display:none;">حذف این گام</button>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">محتوای کانفیگ</label>
+                                            <textarea rows="4" id="stock-bulk-cfg-input" class="form-control cfg-textarea" placeholder="vless://..."></textarea>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="mode-pill mode-pill--wide">
+                                                <input type="checkbox" id="stock-bulk-sub-toggle" value="1">
+                                                <div class="mode-pill__text">
+                                                    <div class="mode-pill__title"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('link', 'svg-icon svg-sm'); ?> لینک اشتراک</div>
+                                                    <small class="mode-pill__hint">برای این کانفیگ لینک اشتراک ثبت شود.</small>
+                                                </div>
+                                            </label>
+                                        </div>
+                                        <div class="form-group" id="stock-bulk-sub-wrap" style="display:none;">
+                                            <label class="form-label">آدرس لینک اشتراک</label>
+                                            <input type="text" id="stock-bulk-sub-input" class="form-control" placeholder="https://sub.example.com/...">
+                                        </div>
+                                        <div class="wizard-step-nav">
+                                            <button type="button" class="btn btn-outline btn-sm" id="stock-bulk-prev-btn" disabled>قبلی</button>
+                                            <button type="button" class="btn btn-outline btn-sm" id="stock-bulk-next-btn">بعدی (+)</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="modal-foot">
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-add-configs')">انصراف</button>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <?php echo \Faoxima\Admin\Web\Support\Icons::icon('plus', 'svg-icon svg-sm'); ?>
+                                        ثبت
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+
+                <?php else:  ?>
+
+                    <div class="page-head">
+                        <div>
+                            <div class="page-head__title">
+                                <?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-lg'); ?>
+                                انبار شبکه ملی
+                            </div>
+                            <div class="page-head__sub">مدیریت انبارهای کانفیگ — هر انبار یک ترکیب پنل و محصول دارد</div>
+                        </div>
+                        <?php if (!$tableMissing): ?>
+                            <div>
+                                <button class="btn btn-primary" onclick="openModal('modal-add-shelf')">
+                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('plus', 'svg-icon svg-sm'); ?>
+                                    <span>افزودن انبار</span>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($tableMissing): ?>
+                        <div class="alert alert-warning">
+                            <?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?>
+                            <span>جدول‌های انبار هنوز ساخته نشده‌اند. یکبار از این صفحه خارج شده و دوباره وارد شوید — جدول‌ها به‌صورت خودکار توسط <code>lib/schema.php</code> ساخته می‌شوند.</span>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($flash['ok']): ?><div class="alert alert-success"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-check', 'svg-icon'); ?><span><?php echo htmlspecialchars($flash['ok'], ENT_QUOTES); ?></span></div><?php endif; ?>
+                    <?php if ($flash['err']): ?><div class="alert alert-danger"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?><span><?php echo $flash['err']; ?></span></div><?php endif; ?>
+
+                    <?php if (!$tableMissing && empty($shelves)): ?>
+                        <div class="card empty-state">
+                            <?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-2xl'); ?>
+                            <div class="empty-state__text">هنوز انباری ثبت نشده است.</div>
+                            <button class="btn btn-primary empty-state__action" onclick="openModal('modal-add-shelf')">افزودن اولین انبار</button>
+                        </div>
+                    <?php elseif (!$tableMissing): ?>
+                        <div class="stock-grid">
+                            <?php foreach ($shelves as $sh):
+                                $sid       = (int)$sh['id'];
+                                $isActive  = ($sh['status'] === 'active');
+                                $sourceTxt = $panelNameOf[(string)$sh['source_codepanel']] ?? ($sh['source_codepanel'] === 'auto' ? 'خودکار' : (string)$sh['source_codepanel']);
+                                $cnt = $shelfCounts[$sid] ?? ['total' => 0, 'active' => 0, 'reserved' => 0, 'delivered' => 0, 'disabled' => 0];
+                            ?>
+                                <div class="shelf-card">
+                                    <div class="shelf-card__head">
+                                        <div class="shelf-card__title"><span class="shelf-card__symbol"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon'); ?></span><?php echo htmlspecialchars($sh['name'], ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <?php if ($isActive): ?><span class="badge badge-active">فعال</span>
+                                        <?php else: ?><span class="badge badge-block">غیرفعال</span><?php endif; ?>
+                                    </div>
+                                    <div class="shelf-card__body">
+                                        <div><span class="shelf-card__key">محصول:</span> <b><?php echo htmlspecialchars($sh['product_name'] ?? '—', ENT_QUOTES); ?></b></div>
+                                        <div><span class="shelf-card__key">پنل مبدأ:</span><span><?php echo htmlspecialchars($sourceTxt, ENT_QUOTES); ?></span></div>
+                                        <div><span class="shelf-card__key">حجم / مدت:</span><span><?php echo ((float)$sh['volume_gb'] === 0.0) ? 'نامحدود' : (float)$sh['volume_gb'] . ' گیگ'; ?> / <?php echo (int)$sh['service_days']; ?> روز</span></div>
+                                        <div><span class="shelf-card__key">قیمت:</span><span class="shelf-card__price"><?php echo number_format((int)$sh['price']); ?> <small class="currency-unit">تومان</small></span></div>
+
+                                        <div class="stat-row shelf-card__stats">
+                                            <div class="stat-chip stat-chip--success"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-check', 'svg-icon svg-sm'); ?> موجود <strong><?php echo $cnt['active']; ?></strong></div>
+                                            <?php if ($cnt['delivered'] > 0): ?><div class="stat-chip stat-chip--accent"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-sm'); ?> تحویل <strong><?php echo $cnt['delivered']; ?></strong></div><?php endif; ?>
+                                            <?php if ($cnt['reserved'] > 0): ?><div class="stat-chip stat-chip--warning"><?php echo \Faoxima\Admin\Web\Support\Icons::icon('lock', 'svg-icon svg-sm'); ?> رزرو <strong><?php echo $cnt['reserved']; ?></strong></div><?php endif; ?>
+                                        </div>
+
+                                        <div class="shelf-card__foot">
+                                            <a href="stock.php?shelf=<?php echo $sid; ?>" class="btn btn-sm btn-primary shelf-card__manage">
+                                                <?php echo \Faoxima\Admin\Web\Support\Icons::icon('package', 'svg-icon svg-sm'); ?>
+                                                مدیریت کانفیگ‌ها
+                                            </a>
+                                            <form method="POST" action="stock.php" onsubmit="return confirm('انبار «<?php echo htmlspecialchars($sh['name'], ENT_QUOTES); ?>» و <?php echo $cnt['total']; ?> کانفیگ آن حذف شوند؟');">
+                                                <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                                <input type="hidden" name="_action" value="delete_shelf">
+                                                <input type="hidden" name="id" value="<?php echo $sid; ?>">
+                                                <button type="submit" class="btn btn-sm btn-soft-danger">
+                                                    <?php echo \Faoxima\Admin\Web\Support\Icons::icon('trash', 'svg-icon svg-sm'); ?>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+
+
+                    <div id="modal-add-shelf" class="modal-overlay">
+                        <div class="modal-box" style="max-width: 600px;">
+                            <div class="modal-head">
+                                <span class="modal-head__title">افزودن انبار جدید</span>
+                                <button type="button" class="modal-close" onclick="closeModal('modal-add-shelf')">&times;</button>
+                            </div>
+                            <form method="POST" action="stock.php">
+                                <?php echo \Faoxima\Admin\Web\Support\Csrf::fx_csrf_field(); ?>
+                                <input type="hidden" name="_action" value="add_shelf">
+
+                                <div class="form-group">
+                                    <label class="form-label">نام انبار</label>
+                                    <input type="text" name="name" class="form-control" placeholder="مثلاً: انبار ۱۰ گیگ ۳۰ روزه" required maxlength="190">
+                                </div>
+                                <?php if (empty($nationalPanels)): ?>
+                                    <div class="alert alert-danger">
+                                        <?php echo \Faoxima\Admin\Web\Support\Icons::icon('circle-exclamation', 'svg-icon'); ?>
+                                        <span>هیچ پنلی با وضعیت شبکه ملی فعال یافت نشد. امکان افزودن انبار وجود ندارد.</span>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="form-group">
+                                        <label class="form-label">انتخاب پنل</label>
+                                        <select name="source_codepanel" class="form-control" id="panel-select">
+                                            <?php foreach ($nationalPanels as $p): ?>
+                                                <option value="<?php echo htmlspecialchars($p['code_panel'], ENT_QUOTES); ?>"
+                                                    data-name="<?php echo htmlspecialchars($p['name_panel'], ENT_QUOTES); ?>">
+                                                    <?php echo htmlspecialchars($p['name_panel'], ENT_QUOTES); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php endif; ?>
+
+                                <div class="form-group">
+                                    <label class="form-label">محصول مرتبط</label>
+                                    <select name="codeproduct" class="form-control" id="product-select" required>
+                                        <?php foreach ($products as $p):
+                                            $v = \Faoxima\Admin\Web\Pages\StockRequestHelpers::faoxima_product_volume($p);
+                                            $d = \Faoxima\Admin\Web\Pages\StockRequestHelpers::faoxima_product_days($p);
+                                            $pr = \Faoxima\Admin\Web\Pages\StockRequestHelpers::faoxima_product_price($p);
+                                            $loc = (string)($p['Location'] ?? '');
+                                        ?>
+                                            <option value="<?php echo htmlspecialchars($p['code_product'] ?? '', ENT_QUOTES); ?>"
+                                                data-volume="<?php echo $v; ?>" data-days="<?php echo $d; ?>" data-price="<?php echo $pr; ?>"
+                                                data-location="<?php echo htmlspecialchars($loc, ENT_QUOTES); ?>">
+                                                <?php echo htmlspecialchars(\Faoxima\Admin\Web\Pages\StockRequestHelpers::faoxima_product_name($p), ENT_QUOTES); ?>
+                                                (<?php echo ($v == 0) ? 'نامحدود' : $v . 'گیگ'; ?> — <?php echo $d; ?>روز)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <small class="form-hint">با انتخاب محصول، فیلدهای زیر خودکار پر می‌شوند.</small>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label class="form-label">حجم (GB)</label>
+                                        <input type="number" name="volume_gb" id="f-volume" step="0.5" min="0" class="form-control" value="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">مدت (روز)</label>
+                                        <input type="number" name="service_days" id="f-days" min="0" class="form-control" value="0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">قیمت (تومان)</label>
+                                        <input type="text" name="price" id="f-price" data-money class="form-control" value="0">
+                                    </div>
+                                </div>
+
+                                <div class="modal-foot">
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-add-shelf')">انصراف</button>
+                                    <button type="submit" class="btn btn-primary btn-sm" <?php echo empty($nationalPanels) ? 'disabled' : ''; ?>>
+                                        <?php echo \Faoxima\Admin\Web\Support\Icons::icon('plus', 'svg-icon svg-sm'); ?>
+                                        افزودن انبار
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                <?php endif; ?>
+
+            </div>
+        </section>
+    </section>
+
+    <script src="js/bulk-select.js?v=fx2"></script>
+    <script>
+        function openModal(id) {
+            var m = document.getElementById(id);
+            if (!m) return;
+            if (typeof window.closeDetailSheet === 'function') window.closeDetailSheet();
+            m.classList.add('active');
+        }
+
+        function closeModal(id) {
+            var m = document.getElementById(id);
+            if (m) m.classList.remove('active');
+        }
+
+        var sel = document.getElementById('product-select');
+        if (sel) {
+            sel.addEventListener('change', function() {
+                var opt = sel.options[sel.selectedIndex];
+                if (!opt) return;
+                document.getElementById('f-volume').value = opt.dataset.volume || 0;
+                document.getElementById('f-days').value = opt.dataset.days || 0;
+                document.getElementById('f-price').value = window.FaoximaMoneyInput ? window.FaoximaMoneyInput.format(opt.dataset.price || 0) : (opt.dataset.price || 0);
+            });
+        }
+
+        var panelSel = document.getElementById('panel-select');
+        if (sel && panelSel) {
+            var allProductOptions = Array.prototype.slice.call(sel.options);
+
+            function applyPanelFilter() {
+                var panelOpt = panelSel.options[panelSel.selectedIndex];
+                var panelName = panelOpt ? (panelOpt.dataset.name || '') : '';
+                sel.innerHTML = '';
+                allProductOptions.forEach(function(opt) {
+                    var loc = opt.dataset.location || '';
+                    if (loc === panelName || loc === '/all') {
+                        sel.appendChild(opt.cloneNode(true));
+                    }
+                });
+                var opt = sel.options[sel.selectedIndex];
+                if (opt) {
+                    document.getElementById('f-volume').value = opt.dataset.volume || 0;
+                    document.getElementById('f-days').value = opt.dataset.days || 0;
+                    document.getElementById('f-price').value = window.FaoximaMoneyInput ? window.FaoximaMoneyInput.format(opt.dataset.price || 0) : (opt.dataset.price || 0);
+                }
+            }
+            panelSel.addEventListener('change', applyPanelFilter);
+            applyPanelFilter();
+        }
+
+
+        var addCfgForm = document.getElementById('add-configs-form');
+        if (addCfgForm) {
+            var singleBlock = document.getElementById('mode-single-fields');
+            var bulkBlock = document.getElementById('mode-bulk-fields');
+            var singleCfg = addCfgForm.querySelector('.single-cfg');
+            var bulkCfg = addCfgForm.querySelector('.bulk-cfg');
+            var modePills = addCfgForm.querySelectorAll('.mode-pill');
+            var modeError = document.getElementById('entry-mode-error');
+
+            function applyMode(mode) {
+                var isSingle = mode === 'single';
+                singleBlock.style.display = isSingle ? '' : 'none';
+                bulkBlock.style.display = isSingle ? 'none' : '';
+                modePills.forEach(function(p) {
+                    var active = p.getAttribute('data-mode') === mode;
+                    p.style.borderColor = active ? 'var(--accent)' : 'var(--border-soft)';
+                    p.style.background = active ? 'var(--accent-soft)' : '';
+                });
+                if (modeError) modeError.style.display = 'none';
+            }
+            addCfgForm.querySelectorAll('input[name="entry_mode"]').forEach(function(r) {
+                r.addEventListener('change', function() {
+                    applyMode(r.value);
+                });
+            });
+            modePills.forEach(function(p) {
+                p.addEventListener('click', function() {
+                    var r = p.querySelector('input[type=radio]');
+                    if (r) {
+                        r.checked = true;
+                        applyMode(p.getAttribute('data-mode'));
+                    }
+                });
+            });
+
+            var singleSubToggle = document.getElementById('stock-single-sub-toggle');
+            var singleSubWrap = document.getElementById('stock-single-sub-wrap');
+            var singleSubInput = document.getElementById('stock-single-sub-input');
+
+            if (singleSubToggle && singleSubWrap) {
+                singleSubToggle.addEventListener('change', function() {
+                    singleSubWrap.style.display = singleSubToggle.checked ? '' : 'none';
+                    if (!singleSubToggle.checked && singleSubInput) {
+                        singleSubInput.value = '';
+                    }
+                });
+            }
+
+            var bulkItems = [{
+                content: '',
+                hasSub: false,
+                subLink: ''
+            }];
+            var currentStep = 0;
+
+            var stepBadge = document.getElementById('stock-bulk-step-badge');
+            var bulkCfgInput = document.getElementById('stock-bulk-cfg-input');
+            var bulkSubToggle = document.getElementById('stock-bulk-sub-toggle');
+            var bulkSubWrap = document.getElementById('stock-bulk-sub-wrap');
+            var bulkSubInput = document.getElementById('stock-bulk-sub-input');
+            var bulkPrevBtn = document.getElementById('stock-bulk-prev-btn');
+            var bulkNextBtn = document.getElementById('stock-bulk-next-btn');
+            var bulkDelBtn = document.getElementById('stock-bulk-del-step');
+            var itemsJsonInput = document.getElementById('stock-bulk-items-json');
+
+            if (bulkSubToggle && bulkSubWrap) {
+                bulkSubToggle.addEventListener('change', function() {
+                    bulkSubWrap.style.display = bulkSubToggle.checked ? '' : 'none';
+                    if (!bulkSubToggle.checked && bulkSubInput) {
+                        bulkSubInput.value = '';
+                    }
+                });
+            }
+
+            function saveCurrentStep() {
+                if (currentStep < 0 || currentStep >= bulkItems.length) return;
+                bulkItems[currentStep] = {
+                    content: (bulkCfgInput ? bulkCfgInput.value : '').trim(),
+                    hasSub: (bulkSubToggle ? bulkSubToggle.checked : false),
+                    subLink: (bulkSubInput ? bulkSubInput.value : '').trim()
+                };
+            }
+
+            function renderStep(index) {
+                currentStep = index;
+                var item = bulkItems[currentStep] || {
+                    content: '',
+                    hasSub: false,
+                    subLink: ''
+                };
+                if (stepBadge) {
+                    stepBadge.textContent = 'کانفیگ ' + (currentStep + 1) + ' از ' + bulkItems.length;
+                }
+                if (bulkCfgInput) bulkCfgInput.value = item.content;
+                if (bulkSubToggle) {
+                    bulkSubToggle.checked = item.hasSub;
+                    if (bulkSubWrap) bulkSubWrap.style.display = item.hasSub ? '' : 'none';
+                }
+                if (bulkSubInput) bulkSubInput.value = item.subLink;
+
+                if (bulkPrevBtn) bulkPrevBtn.disabled = (currentStep === 0);
+                if (bulkNextBtn) bulkNextBtn.textContent = (currentStep === bulkItems.length - 1) ? 'کانفیگ بعدی (+)' : 'بعدی';
+                if (bulkDelBtn) bulkDelBtn.style.display = (bulkItems.length > 1) ? '' : 'none';
+            }
+
+            if (bulkPrevBtn) {
+                bulkPrevBtn.addEventListener('click', function() {
+                    saveCurrentStep();
+                    if (currentStep > 0) {
+                        renderStep(currentStep - 1);
+                    }
+                });
+            }
+
+            if (bulkNextBtn) {
+                bulkNextBtn.addEventListener('click', function() {
+                    saveCurrentStep();
+                    if (currentStep === bulkItems.length - 1) {
+                        bulkItems.push({
+                            content: '',
+                            hasSub: false,
+                            subLink: ''
+                        });
+                    }
+                    renderStep(currentStep + 1);
+                });
+            }
+
+            if (bulkDelBtn) {
+                bulkDelBtn.addEventListener('click', function() {
+                    if (bulkItems.length <= 1) return;
+                    bulkItems.splice(currentStep, 1);
+                    var nextIndex = currentStep >= bulkItems.length ? bulkItems.length - 1 : currentStep;
+                    renderStep(nextIndex);
+                });
+            }
+
+            var initialMode = addCfgForm.querySelector('input[name="entry_mode"]:checked');
+            applyMode(initialMode ? initialMode.value : 'single');
+
+            function showModeError(msg) {
+                if (modeError) {
+                    var span = modeError.querySelector('span');
+                    if (span) span.textContent = msg;
+                    else modeError.textContent = msg;
+                    modeError.style.display = 'flex';
+                } else {
+                    alert(msg);
+                }
+            }
+
+            addCfgForm.addEventListener('submit', function(ev) {
+                var mode = (addCfgForm.querySelector('input[name="entry_mode"]:checked') || {}).value || 'single';
+                if (mode === 'bulk') {
+                    saveCurrentStep();
+                    var validItems = bulkItems.filter(function(it) {
+                        return it.content !== '' || (it.hasSub && it.subLink !== '');
+                    }).map(function(it) {
+                        return {
+                            content: it.content,
+                            sub_link: it.hasSub ? it.subLink : ''
+                        };
+                    });
+
+                    if (validItems.length === 0) {
+                        ev.preventDefault();
+                        showModeError('لطفاً حداقل یک کانفیگ یا لینک وارد کنید.');
+                        return false;
+                    }
+                    if (itemsJsonInput) {
+                        itemsJsonInput.value = JSON.stringify(validItems);
+                    }
+                } else {
+                    var singleCfg = addCfgForm.querySelector('.single-cfg');
+                    var cfgVal = (singleCfg ? singleCfg.value : '').trim();
+                    var hasSub = singleSubToggle ? singleSubToggle.checked : false;
+                    var subVal = (singleSubInput ? singleSubInput.value : '').trim();
+
+                    if (cfgVal === '' && (!hasSub || subVal === '')) {
+                        ev.preventDefault();
+                        showModeError('لطفاً حداقل یک کانفیگ یا لینک وارد کنید.');
+                        return false;
+                    }
+                    if (itemsJsonInput) {
+                        itemsJsonInput.value = JSON.stringify([{
+                            content: cfgVal,
+                            sub_link: hasSub ? subVal : ''
+                        }]);
+                    }
+                }
+                if (modeError) modeError.style.display = 'none';
+            });
+
+            renderStep(0);
+        }
+
+        (function faoximaStockBulkInit() {
+            var bar = document.getElementById('stock-bulk-bar');
+            if (!bar) return;
+            var allCb = document.getElementById('stock-bulk-all');
+            var countEl = document.getElementById('stock-bulk-count');
+            var form = document.getElementById('stock-bulk-form');
+
+            var fxStockHandle = FxBulkSelect.init({
+                scope: 'default',
+                checkboxSelector: 'input.row-check[name="ids[]"]',
+                scopeRoot: document,
+                formEl: form,
+                deleteButtonSelector: '.js-bulk-delete-btn',
+                clearOnQueryFlags: ['bulkclear']
+            });
+
+            function allRows() {
+                return Array.prototype.slice.call(
+                    document.querySelectorAll('input.row-check[name="ids[]"]')
+                );
+            }
+
+            function isRowHidden(cb) {
+                var parentRow = cb.closest('.config-row');
+                return parentRow && parentRow.style.display === 'none';
+            }
+
+            function visibleRows() {
+                return allRows().filter(function(c) {
+                    return !isRowHidden(c);
+                });
+            }
+
+            function update() {
+                var vis = visibleRows();
+                var visChecked = vis.filter(function(c) {
+                    return c.checked;
+                }).length;
+
+                if (allCb) {
+                    allCb.checked = vis.length > 0 && visChecked === vis.length;
+                    allCb.indeterminate = visChecked > 0 && visChecked < vis.length;
+                }
+
+                var persisted = FxBulkSelect.getPersistedIds(fxStockHandle.key);
+                var live = allRows().filter(function(c) {
+                    return c.dataset.live === '1' && persisted.indexOf(c.value) !== -1;
+                }).length;
+
+                if (countEl) {
+                    countEl.textContent = persisted.length === 0 ?
+                        'موردی انتخاب نشده' :
+                        (persisted.length + ' مورد انتخاب شد' + (live > 0 ? ' (شامل ' + live + ' متصل به سرویس)' : ''));
+                }
+            }
+
+            if (allCb) {
+                allCb.addEventListener('change', function() {
+                    var want = allCb.checked;
+                    visibleRows().forEach(function(c) {
+                        if (c.checked === want) return;
+                        c.checked = want;
+                        c.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    update();
+                });
+            }
+
+            document.addEventListener('change', function(ev) {
+                var t = ev.target;
+                if (t && t.classList && t.classList.contains('row-check')) update();
+            });
+
+            document.addEventListener('faoxima:pagechange', function() {
+                update();
+            });
+
+            window.faoximaStockBulkConfirm = function() {
+                var count = fxStockHandle.count();
+                if (count === 0) {
+                    alert('ابتدا کانفیگ‌های مورد نظر را انتخاب کنید.');
+                    return false;
+                }
+                var msg = count + ' کانفیگ برای همیشه از دیتابیس حذف شود؟ این عمل بازگشت‌پذیر نیست.';
+                return confirm(msg);
+            };
+
+            update();
+        })();
+    </script>
+    <script src="js/datatable.js?v=flat12" defer></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            if (window.FaoximaListDT) {
+                FaoximaListDT.init('.stock-configs-list', {
+                    itemSelector: '.config-row',
+                    onPageChange: function() {
+                        if (window.faoximaUpdateStockBulk) window.faoximaUpdateStockBulk(true);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>

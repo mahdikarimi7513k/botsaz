@@ -1,0 +1,12 @@
+# Shared customer-DB node tuning (MariaDB 11.4).
+# One database + one least-privilege user per customer instance (provisioner, M3).
+[mysqld]
+bind-address = 0.0.0.0
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+# Faoxima (table.php) uses InnoDB + utf8mb4 everywhere; keep server defaults aligned.
+default-time-zone = '+03:30'
+max_connections = 400
+# Customer users are additionally capped per-user (MAX_USER_CONNECTIONS SET BY provisioner).
+innodb_buffer_pool_size = 512M
+log_bin_trust_function_creators = 1

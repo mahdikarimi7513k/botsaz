@@ -1,0 +1,65 @@
+# Faoxima customer-instance image (one container: nginx + php-fpm + cron).
+# Base and extension list follow upstream docker/php/Dockerfile (php:8.2.35-fpm)
+# plus the two extensions upstream's README requires but its Dockerfile omits
+# (intl, sodium). Source is the vendored tree in src/ (see SOURCE.md);
+# platform glue lives in platform/ — upstream code files are NOT modified.
+FROM php:8.2.35-fpm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libzip-dev \
+        libpng-dev \
+        libjpeg-dev \
+        libfreetype6-dev \
+        libcurl4-openssl-dev \
+        libxml2-dev \
+        libssh2-1-dev \
+        libssh2-1 \
+        libonig-dev \
+        libicu-dev \
+        libsodium-dev \
+        openssl \
+        unzip \
+        curl \
+        default-mysql-client \
+        cron \
+        nginx \
+        supervisor \
+    && docker-php-ext-configure gd --with-jpeg --with-freetype \
+    && docker-php-ext-install -j"$(nproc)" mysqli pdo_mysql mbstring zip gd curl soap intl sodium \
+    && (pecl install ssh2-1.3.1 && docker-php-ext-enable ssh2 || echo "ssh2 extension build failed or unsupported; continuing without it") \
+    && (pecl install redis && docker-php-ext-enable redis || echo "redis extension build failed or unsupported; continuing without it") \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY src/ /var/www/faoxima/
+COPY platform/nginx.conf /etc/nginx/nginx.conf
+COPY platform/php-pool.conf /usr/local/etc/php-fpm.d/zz-platform.conf
+COPY platform/php-faoxima.ini /usr/local/etc/php/conf.d/faoxima.ini
+COPY platform/supervisord.conf /etc/supervisor/supervisord.conf
+COPY platform/entrypoint.sh /usr/local/bin/platform-entrypoint.sh
+COPY platform/wait-db.php /usr/local/bin/platform-wait-db.php
+COPY platform/verify-install.php /usr/local/bin/platform-verify.php
+
+RUN chmod +x /usr/local/bin/platform-entrypoint.sh \
+    && nginx -t \
+    && php -l /usr/local/bin/platform-wait-db.php \
+    && php -l /usr/local/bin/platform-verify.php \
+    && mkdir -p /var/www/faoxima/cron /var/www/faoxima/cronbot/.runtime \
+                /var/www/faoxima/logs /var/www/faoxima/storage/cache \
+                /var/www/faoxima/storage/private /var/log/supervisor \
+    && chown -R www-data:www-data /var/www/faoxima
+
+WORKDIR /var/www/faoxima
+
+# URL_PATH is fixed (M0 decision); per-instance values arrive via env (see
+# platform/entrypoint.sh): DB_HOST DB_NAME DB_USER DB_PASS
+# TELEGRAM_BOT_TOKEN TELEGRAM_ADMIN_ID DOMAIN.
+ENV URL_PATH=faoxima \
+    FAOXIMA_DOCKER_ENV=1
+
+EXPOSE 80
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=3 \
+  CMD curl -fs http://127.0.0.1/faoxima/panel/login.php >/dev/null || exit 1
+
+ENTRYPOINT ["/usr/local/bin/platform-entrypoint.sh"]

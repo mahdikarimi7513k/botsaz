@@ -1,0 +1,46 @@
+# LOCAL SMOKE TEST ONLY (Windows dev machine, no real domain/DNS yet).
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d
+# Never load this file on the production server: it overrides Traefik's
+# command (dropping ACME/DNS-01) so routing can be verified with Traefik's
+# built-in default certificate via:
+#   curl -k https://plat.example.com:18443/ --resolve plat.example.com:18443:127.0.0.1
+services:
+  traefik:
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.ping.address=:8082
+      - --ping=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=${COMPOSE_PROJECT_NAME:-botsaz}_edge
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --providers.file.watch=true
+      - --log.level=INFO
+    environment:
+      CLOUDFIRE_API_TOKEN: ""
+
+  whoami-plat:
+    image: traefik/whoami:v1.11
+    restart: "no"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.whoami-plat.rule=Host(`plat.example.com`)
+      - traefik.http.routers.whoami-plat.entrypoints=websecure
+      - traefik.http.routers.whoami-plat.tls=true
+      - traefik.http.services.whoami-plat.loadbalancer.server.port=80
+    networks: [edge]
+
+  whoami-instance:
+    image: traefik/whoami:v1.11
+    restart: "no"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.whoami-instance.rule=Host(`u-test01.example.com`)
+      - traefik.http.routers.whoami-instance.entrypoints=websecure
+      - traefik.http.routers.whoami-instance.tls=true
+      - traefik.http.services.whoami-instance.loadbalancer.server.port=80
+    networks: [edge]

@@ -1,0 +1,174 @@
+# Bot-Hosting Platform — infrastructure (M1).
+# App services (sales bot, API, provisioner, workers) are added by later
+# milestones (M3/M5/M10). Every service here is production-shaped already:
+# internal DB/Redis ports are never published to the host.
+name: ${COMPOSE_PROJECT_NAME:-botsaz}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  traefik:
+    image: traefik:v3.6
+    logging: *default-logging
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.ping.address=:8082
+      - --ping=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=${COMPOSE_PROJECT_NAME:-botsaz}_edge
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --providers.file.watch=true
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL is required}
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.dnschallenge=true
+      - --certificatesresolvers.le.acme.dnschallenge.provider=${DNS_PROVIDER:-cloudflare}
+      - --log.level=INFO
+    environment:
+      # Passed through so the ACME provider can read its token from .env.
+      # (lego/Traefik accepts either CLOUDFIRE_API_TOKEN or CF_API_TOKEN.)
+      CLOUDFIRE_API_TOKEN: ${CLOUDFIRE_API_TOKEN:-}
+      CF_API_TOKEN: ${CLOUDFIRE_API_TOKEN:-}
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-80}:80"
+      - "${TRAEFIK_HTTPS_PORT:-443}:443"
+    volumes:
+      # Docker socket is read by the provider only; the socket-proxy below is
+      # the one the provisioner talks to (with endpoint filtering).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - traefik_acme:/acme
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [edge]
+
+  postgres:
+    image: postgres:17-alpine
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-platform}
+      POSTGRES_USER: ${POSTGRES_USER:-platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    logging: *default-logging
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    networks: [backend]
+
+  mariadb:
+    image: mariadb:11.4
+    logging: *default-logging
+    restart: unless-stopped
+    stop_grace_period: 120s
+    command:
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}
+      MARIADB_PROVISIONER_USER: ${MARIADB_PROVISIONER_USER:-provisioner}
+      MARIADB_PROVISIONER_PASSWORD: ${MARIADB_PROVISIONER_PASSWORD:?MARIADB_PROVISIONER_PASSWORD is required}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./docker/mariadb/conf.d:/etc/mysql/conf.d:ro
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p\"$${MARIADB_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Reachable from the platform backend (provisioner) AND from customer
+    # instance containers (their own per-instance DB user only) — never from
+    # the host/internet, and customer containers cannot reach Postgres/Redis.
+    networks: [backend, customerdata]
+
+  # Filters Docker API access for the provisioner (M3): only the endpoints it
+  # needs are enabled. Tune per-endpoint when the provisioner lands; do NOT
+  # widen to SECRETS/DISTRIBUTION/SWARM.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.2.0
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      PING: "1"
+      VERSION: "1"
+      CONTAINERS: "1"
+      IMAGES: "1"
+      EXEC: "1"
+      POST: "1"
+      ALLOW_START: "1"
+      ALLOW_STOP: "1"
+      ALLOW_RESTART: "1"
+      ALLOW_KILL: "1"
+      AUTH: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      DISTRIBUTION: "0"
+      EVENTS: "1"
+      INFO: "1"
+      NETWORKS: "1"
+      NODES: "0"
+      PLUGINS: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      SESSION: "0"
+      SWARM: "0"
+      SYSTEM: "0"
+      VOLUMES: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [backend]
+
+networks:
+  # Explicit names: Traefik's docker provider selects the network by its
+  # real name (${COMPOSE_PROJECT_NAME}_edge), not the compose service key.
+  # Host-facing: Traefik, platform panel/API (M10), customer instances (M3).
+  edge:
+    name: ${COMPOSE_PROJECT_NAME:-botsaz}_edge
+    driver: bridge
+  # Platform-internal: Postgres, Redis, bot, API, workers, provisioner.
+  # Customer instance containers are NEVER attached here.
+  backend:
+    name: ${COMPOSE_PROJECT_NAME:-botsaz}_backend
+    driver: bridge
+  # MariaDB <-> customer instances only. No egress to host services beyond MariaDB.
+  customerdata:
+    name: ${COMPOSE_PROJECT_NAME:-botsaz}_customerdata
+    driver: bridge
+    internal: true
+
+volumes:
+  traefik_acme:
+  postgres_data:
+  redis_data:
+  mariadb_data:

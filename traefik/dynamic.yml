@@ -1,0 +1,25 @@
+# Traefik dynamic config (file provider). No secrets in here.
+# Middlewares are attached per-router via docker labels (M3 provisioner for
+# customer instances, M10 for the platform panel/API). Customer instances do
+# NOT get secure-headers by default: Faoxima's own web panel/app decide that.
+http:
+  middlewares:
+    secure-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubDomains: true
+        contentTypeNosniff: true
+        browserXssFilter: true
+        referrerPolicy: no-referrer
+    # Generic limiter for public platform endpoints. Per-user/per-IP limits
+    # for sensitive flows live in the app (Redis token buckets, M5+).
+    rate-limit-public:
+      rateLimit:
+        average: 20
+        burst: 40
+        period: 1m
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
