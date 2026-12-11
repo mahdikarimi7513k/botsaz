@@ -136,6 +136,8 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required in .env}
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
       TELEGRAM_OWNER_IDS: ${TELEGRAM_OWNER_IDS:-}
       SUPPORT_USERNAME: ${SUPPORT_USERNAME:-}
       CHANNEL_URL: ${CHANNEL_URL:-https://github.com/mahdikarimi7513k/botsaz}
@@ -180,6 +182,8 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
     networks: [backend]
 
   # Billing worker (arq): hourly charges, expiry/grace, reminders.

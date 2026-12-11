@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     # Sales bot
     telegram_bot_token: str = ""
+    telegram_api_id: int = 0
+    telegram_api_hash: str = ""
     telegram_owner_ids: str = ""
     support_username: str = "@Netamoz_bot"
     channel_url: str = "https://github.com/mahdikarimi7513k/botsaz"

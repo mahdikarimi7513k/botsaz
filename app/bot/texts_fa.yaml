@@ -64,7 +64,7 @@ summary_body: |
   مبلغ: {price} دلار
   ربات: @{bot_username}
   ادمین: {admin_id}
-{webhook_warn}
+  {webhook_warn}
 btn_confirm_buy: "تأیید و پرداخت"
 confirm_convert: "تبدیل به پلن واقعی"
 webhook_warn: "هشدار: برای این توکن در حال حاضر وب‌هوک روی آدرس دیگری ثبت است؛ بعد از نصب به حالت polling سوییچ می‌شود."

@@ -27,7 +27,7 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import CallbackQuery, Message
 from sqlalchemy import func, select
 
-import keyboards as kb
+from app.bot import keyboards as kb
 from app.core.config import get_settings
 from app.core.crypto import decrypt, fingerprint
 from app.db.models import Instance, Payment, Plan, Product, Referral, User
@@ -148,7 +148,12 @@ async def telegram_api(token: str, method: str) -> tuple[int, dict]:
 
 # ── handlers ──────────────────────────────────────────────────────────────────
 
-app = Client("sales_bot", bot_token=S.telegram_bot_token or None, in_memory=True)
+_client_kwargs: dict = {"bot_token": S.telegram_bot_token or None, "in_memory": True}
+if S.telegram_api_id and S.telegram_api_hash:
+    # Kurigram/Pyrogram requires api_id+api_hash for new authorizations even
+    # for bot tokens (error: "The API key is required for new authorizations").
+    _client_kwargs.update({"api_id": S.telegram_api_id, "api_hash": S.telegram_api_hash})
+app = Client("sales_bot", **_client_kwargs)
 
 
 @app.on_message(filters.command("start") & filters.private)

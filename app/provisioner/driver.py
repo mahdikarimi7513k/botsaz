@@ -28,13 +28,32 @@ class DockerDriver:
     def __init__(self, docker_host: str, mariadb_host: str, mariadb_user: str,
                  mariadb_password: str, mariadb_port: int, customerdata_network: str,
                  backup_dir: str = "/backups"):
-        self.client = docker.DockerClient(base_url=docker_host)
+        self._docker_host = docker_host
+        self._client = None
         self.mariadb_host = mariadb_host
         self.mariadb_user = mariadb_user
         self.mariadb_password = mariadb_password
         self.mariadb_port = mariadb_port
         self.customerdata_network = customerdata_network
         self.backup_dir = backup_dir
+
+    @property
+    def client(self):
+        """Lazy connect with retry: socket-proxy may start after us."""
+        if self._client is None:
+            last_exc = None
+            for _ in range(30):
+                try:
+                    self._client = docker.DockerClient(base_url=self._docker_host)
+                    self._client.ping()
+                    break
+                except Exception as exc:  # noqa: BLE001 - retry loop
+                    last_exc = exc
+                    self._client = None
+                    time.sleep(2)
+            if self._client is None:
+                raise ProvisionError(f"cannot connect to Docker at {self._docker_host}: {last_exc}")
+        return self._client
 
     # ── MariaDB admin (provisioner user) ──────────────────────────────────────
     def _maria_conn(self):
@@ -127,7 +146,8 @@ class DockerDriver:
                     "traefik.http.routers.instance.tls.certresolver": "le",
                     "traefik.http.services.instance.loadbalancer.server.port": "80",
                 })
-            host_config = self.client.api.create_host_config(
+            created_container = self.client.containers.create(
+                image, name=container_name, environment=env, labels=labels,
                 mem_limit=mem_bytes,
                 memswap_limit=mem_bytes,
                 nano_cpus=int(float(cpu) * 1e9),
@@ -135,11 +155,12 @@ class DockerDriver:
                 log_config={"type": "json-file", "config": {"max-size": "10m", "max-file": "3"}},
                 restart_policy={"Name": "unless-stopped"},
                 cap_drop=["ALL"],
-                cap_add=["CHOWN", "SETUID", "SETGID"],
+                # Needed by this image's root entrypoint/supervisor: chown+chmod
+                # the app tree, write config.php, drop privileges to www-data.
+                # Without DAC_OVERRIDE/FOWNER the entrypoint dies on
+                # "Permission denied" writing config.php (verified locally).
+                cap_add=["CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER"],
                 security_opt=["no-new-privileges:true"],
-            )
-            created_container = self.client.containers.create(
-                image, name=container_name, environment=env, host_config=host_config, labels=labels,
             )
             self._ensure_egress_network(slug)
             self.client.networks.get(egress_net).connect(created_container)
