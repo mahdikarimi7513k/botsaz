@@ -730,10 +730,15 @@ async def on_private_text(client: Client, message: Message) -> None:
         return
 
     if step == "await_receipt":
-        if not message.photo:
+        # Kurigram: message.photo is a single Photo object (not a list).
+        file_id = None
+        if message.photo:
+            file_id = message.photo.file_id
+        elif message.document and (message.document.mime_type or "").startswith("image/"):
+            file_id = message.document.file_id
+        if not file_id:
             await message.reply_text(TEXTS["receipt_wait_photo"], parse_mode=ParseMode.DISABLED)
             return
-        file_id = message.photo[-1].file_id
         pid = int(st["payment_id"])
         async with SessionFactory() as session, session.begin():
             payment = await pay_svc.mark_awaiting_approval(session, pid, file_id)
@@ -743,10 +748,17 @@ async def on_private_text(client: Client, message: Message) -> None:
         notice = TEXTS["admin_payment_notice"].format(payment_id=pid, uid=uid, amount=fmt_money(Decimal(amount)))
         for oid in S.owner_ids:
             try:
-                await client.send_message(oid, notice, reply_markup=kb.render_payment_admin(TEXTS, pid),
-                                          parse_mode=ParseMode.DISABLED)
-            except Exception:
-                pass
+                # Forward the actual receipt photo with approve/reject buttons.
+                await client.send_photo(oid, photo=file_id, caption=notice,
+                                        reply_markup=kb.render_payment_admin(TEXTS, pid),
+                                        parse_mode=ParseMode.DISABLED)
+            except Exception as exc:
+                print(f"[sales-bot] receipt photo forward to {oid} failed: {exc!r}", flush=True)
+                try:
+                    await client.send_message(oid, notice, reply_markup=kb.render_payment_admin(TEXTS, pid),
+                                              parse_mode=ParseMode.DISABLED)
+                except Exception as exc2:
+                    print(f"[sales-bot] receipt notice to {oid} failed: {exc2!r}", flush=True)
         return
 
     if step == "await_delete_text" and message.text:
