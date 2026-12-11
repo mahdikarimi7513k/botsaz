@@ -18,6 +18,7 @@ driver = DockerDriver(
     mariadb_port=settings.mariadb_port,
     customerdata_network=settings.customerdata_network,
     backup_dir=os.environ.get("BACKUP_DIR", "/backups"),
+    edge_network=os.environ.get("EDGE_NETWORK", "botsaz_edge"),
 )
 
 app = FastAPI(title="provisioner")

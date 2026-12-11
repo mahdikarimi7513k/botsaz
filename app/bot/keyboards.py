@@ -2,7 +2,7 @@
 primary action = green (SUCCESS), navigation = blue (PRIMARY),
 back/cancel/danger = red (DANGER)."""
 from pyrogram.enums import ButtonStyle
-from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 
 def btn_green(text: str, data: str) -> InlineKeyboardButton:
@@ -21,16 +21,20 @@ def btn_url(text: str, url: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text, url=url)
 
 
+def btn_webapp(text: str, url: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text, web_app=WebAppInfo(url=url))
+
+
 def markup(rows: list) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-def render_main_menu(t: dict, is_owner: bool, channel_url: str) -> InlineKeyboardMarkup:
+def render_main_menu(t: dict, is_owner: bool, channel_url: str, miniapp_url: str = "") -> InlineKeyboardMarkup:
     rows = [
         [btn_green(t["menu_create"], "menu:create")],
         [btn_blue(t["menu_manage"], "menu:manage"), btn_blue(t["menu_account"], "menu:account")],
         [btn_blue(t["menu_referral"], "menu:referral"), btn_red(t["menu_support"], "menu:support")],
-        [btn_blue(t["menu_miniapp"], "menu:miniapp")],
+        [btn_webapp(t["menu_miniapp"], miniapp_url)] if miniapp_url else [btn_blue(t["menu_miniapp"], "menu:miniapp")],
         [btn_url(t["menu_channel"], channel_url)],
     ]
     if is_owner:

@@ -89,7 +89,7 @@ instance_detail: |
   پلن: {plan}
   انقضا: {expires}
 btn_restart: "ری‌استارت"
-btn_stop: "توقف"
+btn_stop: "خاموش کردن"
 btn_start: "روشن کردن"
 btn_logs: "لاگ‌های اخیر"
 btn_delete: "حذف ربات"

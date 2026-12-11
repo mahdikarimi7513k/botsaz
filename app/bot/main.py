@@ -41,6 +41,7 @@ from app.services.pricing import get_setting, list_plans, seed_if_empty
 S = get_settings()
 TEXTS = yaml.safe_load((Path(__file__).resolve().parent / "texts_fa.yaml").read_text(encoding="utf-8"))
 BOT_USERNAME = ""
+MINIAPP_URL = S.miniapp_url or f"https://panel.{S.base_domain}"
 TOKEN_RE = re.compile(r"^\d{6,12}:[A-Za-z0-9_-]{30,40}$")
 STAGE_TEXT_KEYS = {
     "queued": "stage_queued", "creating_db": "stage_creating_db",
@@ -125,7 +126,7 @@ async def show_terms(message: Message) -> None:
 
 
 async def show_menu(message: Message, uid: int) -> None:
-    await safe_edit(message, TEXTS["menu_title"], kb.render_main_menu(TEXTS, uid in S.owner_ids, S.channel_url))
+    await safe_edit(message, TEXTS["menu_title"], kb.render_main_menu(TEXTS, uid in S.owner_ids, S.channel_url, MINIAPP_URL))
 
 
 async def answer(query: CallbackQuery, text: str | None = None, alert: bool = False) -> None:
@@ -168,7 +169,7 @@ async def on_start(client: Client, message: Message) -> None:
                                  reply_markup=kb.render_terms(TEXTS), parse_mode=ParseMode.DISABLED)
     else:
         await message.reply_text(TEXTS["welcome_back"],
-                                 reply_markup=kb.render_main_menu(TEXTS, user.id in S.owner_ids, S.channel_url),
+                                 reply_markup=kb.render_main_menu(TEXTS, user.id in S.owner_ids, S.channel_url, MINIAPP_URL),
                                  parse_mode=ParseMode.DISABLED)
 
 

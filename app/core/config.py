@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     telegram_owner_ids: str = ""
     support_username: str = "@Netamoz_bot"
     channel_url: str = "https://github.com/mahdikarimi7513k/botsaz"
+    miniapp_url: str = ""  # default: https://panel.<base_domain>
 
     # Provisioner internal API
     provisioner_api_key: str = "change-me"
