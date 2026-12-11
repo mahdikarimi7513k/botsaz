@@ -34,6 +34,9 @@ services:
       # ACME_CA_SERVER to another public CA (e.g. Google Trust Services
       # https://dv.acme-v02.api.pki.goog/directory) — or use EDGE_MODE=tunnel.
       - --certificatesresolvers.le.acme.caServer=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+      # External Account Binding (required by ZeroSSL; ignored/empty otherwise).
+      - --certificatesresolvers.le.acme.eab.kid=${ACME_EAB_KID:-}
+      - --certificatesresolvers.le.acme.eab.hmacEncoded=${ACME_EAB_HMAC_KEY:-}
       - --certificatesresolvers.le.acme.dnschallenge=true
       - --certificatesresolvers.le.acme.dnschallenge.provider=${DNS_PROVIDER:-cloudflare}
       - --log.level=INFO
