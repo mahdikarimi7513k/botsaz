@@ -1,0 +1,172 @@
+# Sales-bot user texts (Persian). Loaded by main.py — no hard-coded UI strings there.
+terms_title: "قوانین استفاده از پلتفرم"
+terms_body: |
+  به پلتفرم فروش هاست ربات تلگرام خوش آمدید.
+
+  با تأیید قوانین:
+  • توکن ربات شما رمزنگاری‌شده نگهداری می‌شود و هرگز در لاگ ثبت نمی‌شود.
+  • مسئولیت محتوای رباتی که می‌سازید با خودتان است؛ موارد غیرقانونی حذف می‌شود.
+  • هزینه‌ها از موجودی کیف پول شما به‌صورت خودکار کسر می‌شود.
+  • در صورت سوءاستفاده، دسترسی حساب مسدود می‌شود.
+
+  برای ادامه، قوانین را تأیید کنید.
+btn_accept_terms: "تأیید قوانین"
+btn_back: "بازگشت"
+btn_cancel: "لغو"
+welcome_back: "خوش برگشتی! از منوی زیر انتخاب کن."
+menu_title: "منوی اصلی"
+menu_create: "ساخت ربات"
+menu_manage: "مدیریت ربات"
+menu_account: "حساب کاربری"
+menu_referral: "زیرمجموعه‌گیری"
+menu_support: "پشتیبانی"
+menu_miniapp: "Mini App"
+menu_channel: "توسعه‌دهندگان / کانال"
+menu_admin: "پنل مدیریت"
+products_title: "محصولات قابل نصب"
+product_card: |
+  {title}
+
+  {desc}
+
+  قیمت ماهانه از {monthly_from} دلار
+  قیمت ساعتی {hourly_rate} دلار
+  تست رایگان: {trial_hours} ساعت (یک بار)
+btn_install: "نصب ربات"
+btn_demo: "نسخه دمو"
+btn_trial: "تست ربات (۶ ساعته)"
+plan_choose_title: "نوع پلن را انتخاب کنید"
+btn_plan_monthly: "ماهانه"
+btn_plan_hourly: "ساعتی (Pay as You Go)"
+monthly_title: "پلن ماهانه را انتخاب کنید"
+hourly_body: |
+  پلن ساعتی (Pay as You Go)
+
+  نرخ: ساعتی {rate} دلار
+  حداقل موجودی لازم برای شروع: {min_hours} ساعت (حدود {min_amount} دلار)
+  کسر هزینه هر ساعت به‌صورت خودکار انجام می‌شود.
+btn_continue: "ادامه"
+insufficient_balance: "موجودی کافی نیست. موجودی فعلی: {balance} دلار — حداقل لازم: {needed} دلار. اول کیف پول را شارژ کنید."
+ask_token: |
+  توکن رباتت را بفرست (از @BotFather گرفته می‌شود، با دستور /newbot).
+
+  پیام حاوی توکن بلافاصله حذف می‌شود و توکن فقط رمزنگاری‌شده ذخیره می‌شود.
+token_invalid: "توکن معتبر نیست. دوباره تلاش کن یا لغو کن."
+token_duplicate: "این توکن قبلاً روی یک ربات ثبت شده است. هر ربات فقط یک بار نصب می‌شود."
+ask_admin_id: |
+  حالا آیدی عددی ادمین رباتت را بفرست (فقط عدد؛ همان آیدی تلگرام خودت).
+admin_id_invalid: "آیدی باید فقط عدد مثبت باشد. دوباره بفرست یا لغو کن."
+summary_body: |
+  خلاصه سفارش
+
+  محصول: {product}
+  پلن: {plan}
+  مبلغ: {price} دلار
+  ربات: @{bot_username}
+  ادمین: {admin_id}
+{webhook_warn}
+btn_confirm_buy: "تأیید و پرداخت"
+confirm_convert: "تبدیل به پلن واقعی"
+webhook_warn: "هشدار: برای این توکن در حال حاضر وب‌هوک روی آدرس دیگری ثبت است؛ بعد از نصب به حالت polling سوییچ می‌شود."
+install_starting: "در حال نصب ربات..."
+stage_queued: "در صف نصب..."
+stage_creating_db: "در حال ساخت دیتابیس..."
+stage_starting_container: "در حال راه‌اندازی کانتینر..."
+stage_waiting_health: "در حال نصب اولیه و بررسی سلامت..."
+stage_done: "نصب تمام شد."
+install_success: |
+  ربات تو آماده است!
+
+  @{bot_username}
+  وارد ربات شو و /start بزن. (چند ثانیه طول می‌کشد تا پاسخ بدهد)
+install_failed: "نصب ربات ناموفق بود و مبلغ به کیف پولت برگشت. دوباره تلاش کن یا با پشتیبانی در تماس باش."
+btn_open_bot: "باز کردن ربات"
+manage_empty: "هنوز ربات فعالی نداری. از «ساخت ربات» شروع کن."
+manage_title: "ربات‌های من"
+instance_detail: |
+  @{bot_username}
+  وضعیت: {status}
+  پلن: {plan}
+  انقضا: {expires}
+btn_restart: "ری‌استارت"
+btn_stop: "توقف"
+btn_start: "روشن کردن"
+btn_logs: "لاگ‌های اخیر"
+btn_delete: "حذف ربات"
+btn_convert: "تبدیل به پلن واقعی"
+btn_manage: "مدیریت ربات‌ها"
+logs_title: "لاگ‌های اخیر @{bot_username}:"
+delete_prompt: |
+  برای حذف کامل ربات @{bot_username} (همراه با دیتابیس؛ اول بکاپ گرفته می‌شود)،
+  یوزرنیم ربات را دقیقاً تایپ کن و بفرست:
+delete_wrong: "تطابق ندارد. برای لغو، «بازگشت» را بزن."
+delete_done: "ربات حذف شد. بکاپ دیتابیس آن نگهداری شده است."
+account_body: |
+  حساب کاربری
+  آیدی عددی: {uid}
+  موجودی: {balance} دلار
+btn_topup: "افزایش موجودی"
+topup_title: "مبلغ شارژ را انتخاب کنید"
+btn_topup_custom: "مبلغ دلخواه"
+ask_amount: "مبلغ دلخواه (دلار) را بفرست:"
+amount_invalid: "مبلغ معتبر نیست. حداقل {min} و حداکثر {max} دلار."
+manual_instructions: |
+  شارژ دستی — پرداخت کارت‌به‌کارت
+
+  مبلغ: {amount} دلار
+  شماره کارت: {card}
+  کد پرداخت: {payment_id}
+
+  مبلغ را واریز کن و رسید (عکس) را همین‌جا بفرست. بعد از تأیید ادمین، موجودی شارژ می‌شود.
+ask_receipt: "حالا رسید پرداخت (عکس) را بفرست."
+receipt_wait_photo: "رسید باید عکس باشد. عکس رسید را بفرست."
+receipt_received: "رسید دریافت شد و در انتظار تأیید ادمین است. بعد از تأیید، موجودی شارژ می‌شود."
+payment_approved_user: "پرداخت #{payment_id} تأیید شد و {amount} دلار به موجودی‌ات اضافه شد."
+payment_rejected_user: "پرداخت #{payment_id} تأیید نشد. اگر رسید اشتباه فرستاده‌ای دوباره تلاش کن یا با پشتیبانی در تماس باش."
+admin_payment_notice: |
+  پرداخت جدید در انتظار تأیید
+  شماره پرداخت: #{payment_id}
+  کاربر: {uid}
+  مبلغ: {amount} دلار
+btn_approve: "تأیید پرداخت"
+btn_reject: "رد پرداخت"
+payment_done_approved: "پرداخت تأیید و شارژ انجام شد."
+payment_done_rejected: "پرداخت رد شد."
+referral_body: |
+  زیرمجموعه‌گیری
+
+  لینک اختصاصی شما:
+  {link}
+
+  ورودی‌های موفق: {joined}
+  خریدهای موفق: {purchases}
+  کل کمیسیون: {commission} دلار
+
+  کمیسیون فقط روی خرید واقعی (نه تست رایگان) حساب می‌شود.
+support_body: |
+  پشتیبانی
+
+  برای تیکت و پیگیری، به پشتیبانی پیام بدهید:
+  {support}
+
+  تیکت داخل ربات در فاز بعدی فعال می‌شود.
+miniapp_soon: "مینی‌اپ در فاز بعدی پلتفرم فعال می‌شود."
+demo_soon: "نسخه دمو برای مشاهده در فاز بعدی فعال می‌شود."
+admin_body: |
+  پنل مدیریت (فقط مالک)
+  کاربران ثبت‌شده: {users}
+  اینستنس‌های فعال: {running}
+  پرداخت‌های در انتظار تأیید: {pending}
+btn_pending_payments: "پرداخت‌های در انتظار"
+no_pending_payments: "پرداخت در انتظاری نیست."
+status_provisioning: "در حال نصب"
+status_running: "فعال"
+status_stopped: "متوقف"
+status_suspended: "تعلیق (موجودی/انقضا)"
+status_expired: "منقضی"
+status_failed: "ناموفق"
+status_deleted: "حذف‌شده"
+status_deleting: "در حال حذف"
+trial_label: "تست رایگان"
+generic_error: "خطا رخ داد، دوباره تلاش کنید."
+order_already: "این سفارش قبلاً ثبت شده است."
