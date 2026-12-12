@@ -208,7 +208,7 @@
       api("/api/instances/"+id).then(function(inst){
         if (inst.status==="running"){
           clearInterval(timer);
-          $("buy-ok").textContent = "ربات آماده است!";
+          $("buy-ok").textContent = "ربات آماده است!" + ((state.me && state.me.instance_mode && state.me.instance_mode!=="polling") ? " مینی‌اپ رباتت از دکمه‌ی منوی پایینِ چت ربات در دسترس است." : "");
           $("buy-result").innerHTML = '<a class="openbot" href="https://t.me/'+inst.bot_username+'" target="_blank">باز کردن ربات</a>';
           $("btn-buy").disabled = false;
         } else if (inst.status==="failed"){

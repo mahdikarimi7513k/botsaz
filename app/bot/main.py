@@ -228,7 +228,10 @@ async def _run_provision(client: Client, message: Message, inst_id: int, payload
         async with SessionFactory() as session, session.begin():
             inst = await inst_svc.finalize_success(session, inst_id, job.get("container_id"))
             bot_username = inst.bot_username
-        await progress(TEXTS["install_success"].format(bot_username=bot_username))
+        success_text = TEXTS["install_success"].format(bot_username=bot_username)
+        if S.instance_mode in ("webhook", "tunnel"):
+            success_text += "\n" + TEXTS.get("install_success_miniapp", "")
+        await progress(success_text)
         try:
             await client.edit_message_reply_markup(
                 chat_id, mid,

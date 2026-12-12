@@ -176,6 +176,7 @@ async def me(user: User = Depends(current_user)) -> dict:
         "balance_usd": str(user.balance_usd),
         "terms_accepted": user.terms_accepted_at is not None,
         "support_username": S.support_username,
+        "instance_mode": S.instance_mode,
     }
 
 
