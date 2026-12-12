@@ -75,6 +75,9 @@ else
   prompt_env MARIADB_PROVISIONER_PASSWORD "$(rand_hex)" secret
   prompt_env TELEGRAM_BOT_TOKEN "" secret
   [ -z "$TELEGRAM_BOT_TOKEN" ] && warn "No sales-bot token yet — set TELEGRAM_BOT_TOKEN in .env before starting the bot (M5)."
+  prompt_env TELEGRAM_API_ID ""
+  prompt_env TELEGRAM_API_HASH "" secret
+  [ -z "$TELEGRAM_API_ID" ] && warn "TELEGRAM_API_ID/HASH empty — Kurigram will fail to authorize. Get them from https://my.telegram.org/apps and fill .env."
   prompt_env TELEGRAM_OWNER_IDS "123456789"
   prompt_env PROVISIONER_API_KEY "$(rand_hex)" secret
   # Fernet key: 32 random bytes, urlsafe base64.
@@ -102,7 +105,11 @@ MARIADB_PROVISIONER_USER=provisioner
 MARIADB_PROVISIONER_PASSWORD=${MARIADB_PROVISIONER_PASSWORD}
 CUSTOMER_DB_MAX_USER_CONNECTIONS=20
 TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+TELEGRAM_API_ID=${TELEGRAM_API_ID}
+TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
 TELEGRAM_OWNER_IDS=${TELEGRAM_OWNER_IDS}
+INSTANCE_MODE=webhook
+MANUAL_CARD_NUMBER=
 FIELD_ENCRYPTION_KEY=${FIELD_ENCRYPTION_KEY}
 PROVISIONER_API_KEY=${PROVISIONER_API_KEY}
 PRODUCT_IMAGE=botsaz/faoxima:1.3.6-57d3a74
