@@ -141,7 +141,35 @@ git pull && docker compose up -d  # آپدیت کد از گیت‌هاب
 
 ---
 
-## صدور سرتیفیکیت وایلدکارد با VESSL (روش اصلی — بدون ACME داخلی Traefik)
+## صدور خودکار سرتیفیکیت با Origin CA کلودفلر (پیش‌فرض پروژه — بدون VESSL/ACME)
+
+پروژه خودش سرتیفیکیت وایلدکارد ۱۵ساله را از API کلودفلر می‌گیرد و در
+`certs/` می‌گذارد؛ Traefik از همان فایل‌ها سرو می‌کند. به Let's Encrypt
+از سرور نیازی نیست.
+
+پیش‌شرط‌ها (یک بار):
+- توکن کلودفلر با دسترسی‌های **Zone → DNS → Edit**، **Zone → Zone → Read** و
+  **Zone → SSL and Certificates → Edit** روی زون دامنه‌ات.
+- رکوردهای `panel` و `*` (و `@` اگر استفاده می‌کنی) **Proxy روشن (نارنجی)** باشند.
+- در داشبورد: **SSL/TLS ← Overview ← Full (strict)**.
+
+```bash
+cd ~/botsaz && git pull
+# توکن و حالت دامنه در .env سرور:
+grep -q '^CLOUDFIRE_API_TOKEN=' .env || echo 'CLOUDFIRE_API_TOKEN=<TOKEN>' >> .env
+grep -q '^INSTANCE_MODE=' .env && sed -i "s|^INSTANCE_MODE=.*|INSTANCE_MODE=webhook|" .env || echo 'INSTANCE_MODE=webhook' >> .env
+docker compose --profile certs up -d cert-issuer   # صدور فایل‌های certs/fullchain.pem + privkey.pem
+ls -la certs/
+docker compose up -d traefik api sales-bot provisioner worker
+curl -I https://panel.<YOUR_DOMAIN>   # از بیرون سرور تست کن (موبایل بدون VPN)
+```
+
+سرویس `cert-issuer` روزانه اعتبار را چک می‌کند و اگر کمتر از ۳۰ روز ماند
+گواهی جدید می‌گیرد؛ Traefik تغییر فایل را خودش می‌بیند.
+
+---
+
+## روش جایگزین: صدور با VESSL (acme.sh روی هاست)
 
 Traefik ما ACME داخلی ندارد؛ سرتیفیکیت را بیرون از استک می‌گیری و فایل‌هایش
 را می‌گذاری در `~/botsaz/certs/`:

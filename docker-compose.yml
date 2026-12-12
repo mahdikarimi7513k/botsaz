@@ -226,6 +226,26 @@ services:
       - traefik.http.services.api.loadbalancer.server.port=8000
     networks: [edge, backend]
 
+  # Cert issuer: Cloudflare Origin CA wildcard cert -> ./certs (15-year,
+  # auto-reissued when <30d left). No ACME/LE reachability needed.
+  #   docker compose --profile certs up -d cert-issuer
+  cert-issuer:
+    image: botsaz/app:0.2.0
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    logging: *default-logging
+    restart: unless-stopped
+    profiles: ["certs"]
+    command: ["python", "-m", "app.certbot.origin", "--loop"]
+    environment:
+      CLOUDFIRE_API_TOKEN: ${CLOUDFIRE_API_TOKEN:-}
+      CF_ZONE_NAME: ${BASE_DOMAIN:-example.com}
+      CERTS_DIR: /certs
+    volumes:
+      - ./certs:/certs
+    networks: [backend]
+
   # EDGE_MODE=tunnel: Cloudflare Tunnel connector (dashboard-managed tunnel).
   # Use when the server cannot reach a public ACME CA directly (e.g. Iran
   # hosting: Let's Encrypt IPs unreachable). The tunnel terminates public
