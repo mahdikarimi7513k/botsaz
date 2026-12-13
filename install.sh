@@ -120,17 +120,14 @@ EOF
 fi
 
 # ── Start ─────────────────────────────────────────────────────────────────────
-info "Pulling images and starting the platform…"
-docker compose pull -q
-docker compose up -d
+# NOTE: never `docker compose pull` the whole project — local images
+# (botsaz/app, botsaz/faoxima) don't exist on Docker Hub and pull fails.
+# `up --build` pulls remote images and builds local ones as needed.
+info "Building local images and starting the platform (first build takes minutes — do not Ctrl+C)…"
+docker compose up -d --build || die "compose up failed — fix the error above and re-run: docker compose up -d --build"
 
-info "Waiting for services to become healthy…"
-for _ in $(seq 1 30); do
-  unhealthy="$(docker compose ps --format '{{.Service}} {{.Health}}' 2>/dev/null | grep -vc 'healthy\|running' || true)"
-  running="$(docker compose ps --format '{{.State}}' 2>/dev/null | grep -c running || true)"
-  [ "$running" -ge 5 ] && [ "$unhealthy" -eq 0 ] && break
-  sleep 2
-done
+info "Waiting a few seconds, then showing status…"
+sleep 10
 docker compose ps
 
 cat <<EOF
